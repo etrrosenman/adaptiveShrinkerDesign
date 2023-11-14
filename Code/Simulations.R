@@ -4,6 +4,7 @@ library(mvtnorm)
 library(parallel)
 library(Rcpp)
 library(RcppNumerical)
+library(tidyverse)
 
 source(here::here("Code", "Helper_Functions.R"))
 sourceCpp(here::here("Code", "numIntegrate.cpp"))
@@ -16,18 +17,18 @@ set.seed(2022)
 
 riskPath <- FALSE
 K <- 1    # number of active treatments
-N <- 100   # eventual number of people in the trial
-st <- 50   # number of people in the trial at which point we report results
+N <- 2500   # eventual number of people in the trial
+st <- 250   # number of people in the trial at which point we report results
 # KH: this doesn't do anything, correct?
 interval <- N - st      # interval at which to update parameters
-numIterations <- 20    # number of iterations
+numIterations <- 500    # number of iterations
 
 # hyperparameters (no covariance across potential outcomes for now)
 means <- runif(K + 1, 0, 1)
 variances <- means*(1 - means)
 causalEffects <- means[2:(K + 1)] - means[1]
 
-# for parallelisation
+# for parallelization
 no.cores <- detectCores() - 1
 
 ######################################################
@@ -243,7 +244,7 @@ results <- mclapply(1:numIterations, FUN = function(iter) {
              jsEstRisks.eq = data.eq$jsEstRisks,
              diffEstRisks.ney = data.ney$diffEstRisks,
              jsEstRisks.ney = data.ney$jsEstRisks,
-             diffEsts.rm = data.rm$diffEstRisks,
+             diffEstRisks.rm = data.rm$diffEstRisks,
              jsEstRisks.rm = data.rm$jsEstRisks,
              diffEstRisks.co = data.co$diffEstRisks,
              jsEstRisks.co = data.co$jsEstRisks)
@@ -253,7 +254,7 @@ results <- mclapply(1:numIterations, FUN = function(iter) {
 # get the averages
 paths <- data.frame(
   sapply(c('diffEstRisks.eq', 'jsEstRisks.eq', 'diffEstRisks.ney',
-           'jsEstRisks.ney', 'diffEsts.rm', 'jsEstRisks.rm',
+           'jsEstRisks.ney', 'diffEstRisks.rm', 'jsEstRisks.rm',
            'diffEstRisks.co', 'jsEstRisks.co'),
   FUN = function(name) {
   rowMeans(sapply(results, FUN = function(x) {x[[name]]}))
@@ -272,6 +273,45 @@ if (riskPath) {
 
 # plot the risk ratios
 riskRatios <- paths/matrix(paths[,1], ncol = 6, nrow = N, byrow = FALSE)
+riskRatios$unit <- 1:N
+riskRatiosLong <- riskRatios %>%
+  pivot_longer(diffEstRisks.eq:jsEstRisks.co)
+riskRatiosLong$estimator <- sapply(
+  riskRatiosLong$name,
+  FUN = function(x) { strsplit(x, "EstRisks")[[1]][1] }
+)
+riskRatiosLong$allocation <- sapply(
+  riskRatiosLong$name,
+  FUN = function(x) { substr(strsplit(x, "EstRisks")[[1]][2], 2, 3) }
+)
+# convert to factors
+riskRatiosLong$estimator <- forcats::as_factor(riskRatiosLong$estimator)
+riskRatiosLong$estimator <- forcats::fct_recode(
+  riskRatiosLong$estimator,
+  "Difference in Means" = "diff",
+  "James-Stein" = "js"
+)
+riskRatiosLong$allocation <- forcats::as_factor(riskRatiosLong$allocation)
+riskRatiosLong$allocation <- forcats::fct_recode(
+  riskRatiosLong$allocation,
+  "Equal Allocation" = "eq",
+  "Neyman Allocation" = "ne",
+  "Risk Minimization" = "rm",
+  "Clip-OGD" = "co"
+)
+
+# remove any crazy values that make plotting annoying
+ylimits <- c(quantile(riskRatiosLong$value, 0.025, na.rm = TRUE),
+             quantile(riskRatiosLong$value, 0.995, na.rm = TRUE))
+
+ggplot(riskRatiosLong, aes(x = unit, y = value,
+                           group = name,
+                           color = allocation,
+                           linetype = estimator)) +
+  geom_line() +
+  ggtitle("Risk Ratios") +
+  ylim(0, 1.6)
+
 plot(x = 1:N, y = riskRatios$diffEstRisks.eq, lwd = 3, col = 'blue',
      type = 'l', ylim = c(0, 1.6))
 lines(x = 1:N, y = riskRatios$jsEstRisks.eq, lwd = 3, col = 'red')
