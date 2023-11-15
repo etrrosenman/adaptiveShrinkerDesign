@@ -231,10 +231,10 @@ meanRisks <- function(runningResults, causalEffects) {
 
   # J-S approach
   sigmaEsts <- matrix(
-    t(sapply(runningResults, FUN = function(x) {x$diffInMeansVars})),
+    t(sapply(runningResults, FUN = function(x) { x$diffInMeansVars })),
     ncol = K, nrow = N, byrow = TRUE
   )
-  shrinkageFactors <- (1 - (K - 2)*sigmaEsts /
+  shrinkageFactors <- (1 - (K - 2) * sigmaEsts /
                       matrix(rowSums(diffEsts^2), ncol = K, nrow = N))
   jsEsts <- shrinkageFactors * diffEsts
   jsEstRisks <- rowSums(
