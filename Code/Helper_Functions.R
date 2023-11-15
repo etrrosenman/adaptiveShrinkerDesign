@@ -1,6 +1,6 @@
 # James-Stein estimator risk
 jsRisk <- function(sigma, mu) {
-  
+
   # component functions
   f <- function(t) {
     prod(1 + 2*t*B)^(-1/2)
@@ -14,47 +14,47 @@ jsRisk <- function(sigma, mu) {
 
   # integrand function
   integrand <- function(t) {
-    (K + 2) * f(t) * g(t) * h(t) * t^(q - 1) - 2 * sum(sigma^2) * f(t) * g(t) 
+    (K + 2) * f(t) * g(t) * h(t) * t^(q - 1) - 2 * sum(sigma^2) * f(t) * g(t)
   }
-  
+
   # compute preliminaries
   xi <- sigma^(-1/2)*mu
   K <- length(xi)
 
-  # construct the matrices 
+  # construct the matrices
   A <- diag(sigma^3)
   B <- diag(sigma)
   p <- 1
   q <- 2
-  
+
   # return the integral
-  invisible(capture.output(val <- 1/K*(sum(sigma) + 
+  invisible(capture.output(val <- 1/K*(sum(sigma) +
                                          (K - 2)/gamma(q)*(pracma::quadinf(integrand, xa = 0, xb = Inf)$Q))))
   return(val)
 }
 
 # wrapper function to provide the variances
 jsRiskWrapper <- function(ns, tau, V, ctrlArm = TRUE) {
-  
+
   # compute preliminaries
   if(ctrlArm) {
     K <- length(tau) - 1
     sigma <- (V/ns)[-1] + (V/ns)[1]
     mu <- (tau[-1] - tau[1])
-    
+
   } else {
     K <- length(tau)
     sigma <- (V/ns)
     mu <- tau
   }
-  
+
   jsRisk(sigma, mu)
 }
 
 
 # James-Stein estimator risk gradient
 jsRiskGradient <- function(sigma, mu) {
-  
+
   # component functions
   f <- function(t) {
     prod(1 + 2*t*B)^(-1/2)
@@ -62,22 +62,22 @@ jsRiskGradient <- function(sigma, mu) {
   df <- function(t, index) {
     -f(t)*1/(1 + 2*t*sigma[index])*t
   }
-  
+
   g <- function(t) {
     exp(1/2*(sum(xi^2/(1 + 2*t*sigma)) - sum(xi^2)))
   }
   dg <- function(t, index) {
     g(t)*2*((xi^2 * sigma * t^2)/(2*t*sigma + 1)^2)[index]
   }
-  
+
   h <- function(t) {
     sum(sigma^3/(1 + 2*t*sigma) + sigma^3*xi^2/(1 + 2*t*sigma)^2)
   }
   dh <- function(t, index) {
-    (sigma^2*(4*t*sigma + 3)/(2*t*sigma + 1)^2 + 
+    (sigma^2*(4*t*sigma + 3)/(2*t*sigma + 1)^2 +
        2*xi^2*sigma^2/(2*t*sigma + 1)^3)[index]
   }
-  
+
   # integrand functions
   integrand2 <- function(t) {
     f(t)*g(t)
@@ -86,29 +86,29 @@ jsRiskGradient <- function(sigma, mu) {
   # full grad integrand
   gradIntegrand <- function(t, index, K, sigma) {
     df(t, index)*g(t)*((K^2 - 4)*h(t)*t - 2*(K - 2)*sum(sigma^2)) +
-      f(t)*dg(t, index)*((K^2 - 4)*h(t)*t - 2*(K - 2)*sum(sigma^2)) + 
+      f(t)*dg(t, index)*((K^2 - 4)*h(t)*t - 2*(K - 2)*sum(sigma^2)) +
       f(t)*g(t)*((K^2 - 4)*dh(t, index)*t)
   }
-  
+
   # compute preliminaries
   xi <- sigma^(-1/2)*mu
   K <- length(xi)
-  
-  # construct the matrices 
+
+  # construct the matrices
   A <- diag(sigma^3)
   B <- diag(sigma)
   p <- 1
   q <- 2
-  
-  # compute the derivative 
+
+  # compute the derivative
   invisible(capture.output(
     val <- 1/K*(1 -
-                  4*(K - 2)*sigma*pracma::quadinf(integrand2, xa = 0, xb = Inf)$Q + 
+                  4*(K - 2)*sigma*pracma::quadinf(integrand2, xa = 0, xb = Inf)$Q +
                   sapply(1:K, FUN = function(i) {
                     pracma::quadinf(gradIntegrand, xa = 0, xb = Inf, index = i, K = K, sigma = sigma)$Q
                   }))
   ))
-  
+
   # return the integral
   return(val)
 }
@@ -116,82 +116,82 @@ jsRiskGradient <- function(sigma, mu) {
 
 # wrapper function to provide the gradient in terms of variances
 jsRiskWrapperGradient <- function(ns, tau, V, ctrlArm = TRUE) {
-  
+
   # compute preliminaries
   if(ctrlArm) {
     K <- length(tau) - 1
     sigma <- (V/ns)[-1] + (V/ns)[1]
     mu <- (tau[-1] - tau[1])
-    
+
   } else {
     K <- length(tau)
     sigma <- (V/ns)
     mu <- tau
   }
-  
+
   # get gradient in terms of sample sizes
   as.numeric(rbind(rep(-V[1]/ns[1]^2, K), diag(-V[-1]/ns[-1]^2)) %*% jsRiskGradient(sigma, mu))
 }
 
 # gradient descent function
 gradDescent <- function(start, ns, tau, V, lr = 2e6, eps = 1e-8, ctrlArm = TRUE, print = FALSE) {
-  
+
   # preliminaries
   pt <- start
   diffMag <- Inf
-  
+
   # iteration loop
   while(diffMag > eps) {
-    
-    if(print) 
+
+    if(print)
       print(as.numeric(jsRiskWrapper(pt, tau, V)))
-    
+
     # get the gradient descent step
-    g <- jsRiskWrapperGradient(pt, tau, V) 
+    g <- jsRiskWrapperGradient(pt, tau, V)
     newpt <- pt - lr*g
-    
+
     # project onto the constraint set
-    newpt <- round_preserve_sum(newpt - 1/(K + 1)*(sum(newpt) - sum(start))) 
-    
+    newpt <- round_preserve_sum(newpt - 1/(K + 1)*(sum(newpt) - sum(start)))
+
     diffMag <- sum((newpt - pt)^2)
     pt <- newpt
   }
-  
+
   return(pt)
 }
 
 
 gradDescent.stepSize <- function(start, ns, tau, V, stepSizes = 10^seq(from = -2, to = 9, by = 0.5),
                                  eps = 1e-1, ctrlArm = TRUE, print = FALSE) {
-  
+
   # preliminaries
   pt <- start
   diffMag <- Inf
-  
+
   # iteration loop
   while(diffMag > eps) {
-    
+
     if(print)
       print(as.numeric(jsRiskWrapper(pt, tau, V)))
-    
-    g <- jsRiskWrapperGradient(pt, tau, V) 
+
+    g <- jsRiskWrapperGradient(pt, tau, V)
     options <- lapply(stepSizes, FUN = function(s) {
-      
+
       # get the new point and its risk
       newpt <- pt - s*g
       newpt <- newpt - 1/(K + 1)*(sum(newpt) - sum(start)) # project onto constraints
-      
+
       if(min(newpt) < 0)
         list(pt = newpt, risk = Inf)
       else
         list(pt = newpt, risk = jsRiskWrapper(newpt, tau, V))
     })
-    
+
     newpt <- options[[which.min(sapply(options, FUN = function(x) {x$risk}))]]$pt
     diffMag <- sum((newpt - pt)^2)
     pt <- newpt
   }
-  
+
   return(pt)
 }
 
@@ -207,7 +207,7 @@ round_preserve_sum <- function(x, digits = 0) {
 
 # mean risk functions
 meanRisks <- function(runningResults, causalEffects) {
-  
+
   # constants
   N <- length(runningResults)
   K <- length(runningResults[[1]]$diffInMeansEsts)
@@ -215,32 +215,32 @@ meanRisks <- function(runningResults, causalEffects) {
   # difference in means estimates approach
   diffEsts <- t(sapply(runningResults, FUN = function(x) {x$diffInMeansEsts}))
   diffEstRisks <- rowSums((diffEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2)
-  
+
   # J-S approach
   sigmaEsts <- t(sapply(runningResults, FUN = function(x) {x$diffInMeansVars}))
   shrinkageFactors <- (1 - (K - 2)*sigmaEsts/matrix(rowSums(diffEsts^2), ncol = K, nrow = N))
   jsEsts <- shrinkageFactors*diffEsts
   jsEstRisks <- rowSums((jsEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2)
-  
+
   return(list(diffEstRisks = diffEstRisks, jsEstRisks = jsEstRisks))
 }
 
 
 # wrapper function with C++ implementation
 jsRiskWrapper.rcpp <- function(ns, tau, V, ctrlArm = TRUE) {
-  
+
   # compute preliminaries
   if(ctrlArm) {
     K <- length(tau) - 1
     sigma <- (V/ns)[-1] + (V/ns)[1]
     mu <- (tau[-1] - tau[1])
-    
+
   } else {
     K <- length(tau)
     sigma <- (V/ns)
     mu <- tau
   }
-  
+
   # compute the risk
   xi <- sigma^(-1/2)*mu
   1/K*(sum(sigma) + (K - 2)*integrateFGH(0, Inf, sigma, xi)$approximate)
