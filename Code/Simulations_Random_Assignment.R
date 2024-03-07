@@ -42,7 +42,7 @@ time.start <- Sys.time()
 ######################################################
 
 results <- lapply(1:numIterations, FUN = function(iter) {
-#results <- mclapply(1:numIterations, FUN = function(iter) {
+  #results <- mclapply(1:numIterations, FUN = function(iter) {
 
   # print progress
   if (iter %% 10 == 0)
@@ -78,7 +78,7 @@ results <- lapply(1:numIterations, FUN = function(iter) {
     # return the current estimates
     meanEsts <- runningSums/runningSampleSizes
     varEsts <- (runningSquareSums/runningSampleSizes - meanEsts^2) /
-                runningSampleSizes
+      runningSampleSizes
 
     list(diffInMeansEsts = meanEsts[-1] - meanEsts[1],
          diffInMeansVars = varEsts[-1] + varEsts[1])
@@ -117,7 +117,7 @@ results <- lapply(1:numIterations, FUN = function(iter) {
     # return the current estimates
     meanEsts <- runningSums/runningSampleSizes
     varEsts <- (runningSquareSums/runningSampleSizes - meanEsts^2) /
-                runningSampleSizes
+      runningSampleSizes
 
     # compute gradient
     browser()
@@ -216,7 +216,7 @@ results <- lapply(1:numIterations, FUN = function(iter) {
     Y.t <- pos[i, Z.t + 1]
     # gradient estimator
     G.t <- Y.t^2 * ( (-ifelse(Z.t == 1, 1, 0) / (P.t^3) ) +
-                     ( ifelse(Z.t == 0, 1, 0) / (1 - P.t^3) ) )
+                       ( ifelse(Z.t == 0, 1, 0) / (1 - P.t^3) ) )
     # get ready for next iteration
     G.prev <- G.t
 
@@ -239,13 +239,13 @@ results <- lapply(1:numIterations, FUN = function(iter) {
 
   # return everything
   return(data.frame(diffEstRisks.eq = data.eq$diffEstRisks,
-             jsEstRisks.eq = data.eq$jsEstRisks,
-             diffEstRisks.ney = data.ney$diffEstRisks,
-             jsEstRisks.ney = data.ney$jsEstRisks,
-             diffEstRisks.rm = data.rm$diffEstRisks,
-             jsEstRisks.rm = data.rm$jsEstRisks,
-             diffEstRisks.co = data.co$diffEstRisks,
-             jsEstRisks.co = data.co$jsEstRisks))
+                    jsEstRisks.eq = data.eq$jsEstRisks,
+                    diffEstRisks.ney = data.ney$diffEstRisks,
+                    jsEstRisks.ney = data.ney$jsEstRisks,
+                    diffEstRisks.rm = data.rm$diffEstRisks,
+                    jsEstRisks.rm = data.rm$jsEstRisks,
+                    diffEstRisks.co = data.co$diffEstRisks,
+                    jsEstRisks.co = data.co$jsEstRisks))
 
 })#, mc.cores = no.cores)
 
@@ -254,9 +254,9 @@ paths <- data.frame(
   sapply(c('diffEstRisks.eq', 'jsEstRisks.eq', 'diffEstRisks.ney',
            'jsEstRisks.ney', 'diffEstRisks.rm', 'jsEstRisks.rm',
            'diffEstRisks.co', 'jsEstRisks.co'),
-  FUN = function(name) {
-  rowMeans(sapply(results, FUN = function(x) {x[[name]]}))
-}))
+         FUN = function(name) {
+           rowMeans(sapply(results, FUN = function(x) {x[[name]]}))
+         }))
 
 time.stop <- Sys.time()
 print(difftime(time.stop, time.start))
@@ -286,14 +286,14 @@ riskRatiosPlot <- riskRatios %>%
   mutate(estimator = forcats::as_factor(estimator)) %>%
   mutate(allocation = forcats::as_factor(allocation)) %>%
   mutate(estimator = forcats::fct_recode(estimator,
-    "Difference in Means" = "diff",
-    "James-Stein" = "js"
+                                         "Difference in Means" = "diff",
+                                         "James-Stein" = "js"
   )) %>%
   mutate(allocation = forcats::fct_recode(allocation,
-    "Equal Allocation" = "eq",
-    "Neyman Allocation" = "ne",
-    "Risk Minimization" = "rm",
-    "Clip-OGD" = "co"
+                                          "Equal Allocation" = "eq",
+                                          "Neyman Allocation" = "ne",
+                                          "Risk Minimization" = "rm",
+                                          "Clip-OGD" = "co"
   ))
 
 # remove any crazy values that make plotting annoying

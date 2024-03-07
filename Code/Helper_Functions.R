@@ -37,7 +37,7 @@ jsRisk <- function(sigma, mu) {
 jsRiskWrapper <- function(ns, tau, V, ctrlArm = TRUE) {
 
   # compute preliminaries
-  if(ctrlArm) {
+  if (ctrlArm) {
     K <- length(tau) - 1
     sigma <- (V/ns)[-1] + (V/ns)[1]
     mu <- (tau[-1] - tau[1])
@@ -118,7 +118,7 @@ jsRiskGradient <- function(sigma, mu) {
 jsRiskWrapperGradient <- function(ns, tau, V, ctrlArm = TRUE) {
 
   # compute preliminaries
-  if(ctrlArm) {
+  if (ctrlArm) {
     K <- length(tau) - 1
     sigma <- (V/ns)[-1] + (V/ns)[1]
     mu <- (tau[-1] - tau[1])
@@ -141,9 +141,9 @@ gradDescent <- function(start, ns, tau, V, lr = 2e6, eps = 1e-8, ctrlArm = TRUE,
   diffMag <- Inf
 
   # iteration loop
-  while(diffMag > eps) {
+  while (diffMag > eps) {
 
-    if(print)
+    if (print)
       print(as.numeric(jsRiskWrapper(pt, tau, V)))
 
     # get the gradient descent step
@@ -169,9 +169,9 @@ gradDescent.stepSize <- function(start, ns, tau, V, stepSizes = 10^seq(from = -2
   diffMag <- Inf
 
   # iteration loop
-  while(diffMag > eps) {
+  while (diffMag > eps) {
 
-    if(print)
+    if (print)
       print(as.numeric(jsRiskWrapper(pt, tau, V)))
 
     g <- jsRiskWrapperGradient(pt, tau, V)
@@ -181,7 +181,7 @@ gradDescent.stepSize <- function(start, ns, tau, V, stepSizes = 10^seq(from = -2
       newpt <- pt - s*g
       newpt <- newpt - 1/(K + 1)*(sum(newpt) - sum(start)) # project onto constraints
 
-      if(min(newpt) < 0)
+      if (min(newpt) < 0)
         list(pt = newpt, risk = Inf)
       else
         list(pt = newpt, risk = jsRiskWrapper(newpt, tau, V))
@@ -213,15 +213,25 @@ meanRisks <- function(runningResults, causalEffects) {
   K <- length(runningResults[[1]]$diffInMeansEsts)
 
   # difference in means estimates approach
-  diffEsts <- t(sapply(runningResults, FUN = function(x) {x$diffInMeansEsts}))
-  diffEstRisks <- rowSums((diffEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2)
+  diffEsts <- matrix(
+    t(sapply(runningResults, FUN = function(x) {x$diffInMeansEsts})),
+    ncol = K, nrow = N, byrow = FALSE
+  )
+  diffEstRisks <- rowSums(
+    (diffEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2
+  )
 
   # J-S approach
-  sigmaEsts <- t(sapply(runningResults, FUN = function(x) {x$diffInMeansVars}))
-  shrinkageFactors <- (1 - (K - 2)*sigmaEsts/matrix(rowSums(diffEsts^2), ncol = K, nrow = N))
-  jsEsts <- shrinkageFactors*diffEsts
-  jsEstRisks <- rowSums((jsEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2)
-
+  sigmaEsts <- matrix(
+    t(sapply(runningResults, FUN = function(x) { x$diffInMeansVars })),
+    ncol = K, nrow = N, byrow = FALSE
+  )
+  shrinkageFactors <- (1 - (K - 2) * sigmaEsts /
+                      matrix(rowSums(diffEsts^2), ncol = K, nrow = N))
+  jsEsts <- shrinkageFactors * diffEsts
+  jsEstRisks <- rowSums(
+    (jsEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2
+  )
   return(list(diffEstRisks = diffEstRisks, jsEstRisks = jsEstRisks))
 }
 
@@ -230,7 +240,7 @@ meanRisks <- function(runningResults, causalEffects) {
 jsRiskWrapper.rcpp <- function(ns, tau, V, ctrlArm = TRUE) {
 
   # compute preliminaries
-  if(ctrlArm) {
+  if (ctrlArm) {
     K <- length(tau) - 1
     sigma <- (V/ns)[-1] + (V/ns)[1]
     mu <- (tau[-1] - tau[1])
@@ -246,3 +256,59 @@ jsRiskWrapper.rcpp <- function(ns, tau, V, ctrlArm = TRUE) {
   1/K*(sum(sigma) + (K - 2)*integrateFGH(0, Inf, sigma, xi)$approximate)
 }
 
+# data wrangling for plotting
+processPlotData <- function(riskData)
+{
+  out <- list()
+
+  out$riskPlotData <- riskData %>%
+    pivot_longer(cols = -unit) %>%
+    mutate(design = name) %>%
+    separate(name, c("estimator", "allocation"), sep = "EstRisks") %>%
+    relocate(design, .after = unit) %>%
+    mutate(allocation = str_sub(allocation, start = 2, end = 5)) %>%
+    mutate(estimator = forcats::as_factor(estimator)) %>%
+    mutate(allocation = forcats::as_factor(allocation)) %>%
+    mutate(Estimator = forcats::fct_recode(
+      estimator,
+      "Difference in Means" = "diff",
+      "James-Stein" = "js"
+    )) %>%
+    mutate(Allocation = forcats::fct_recode(
+      allocation,
+      "Equal Allocation" = "eq",
+      "Neyman Allocation" = "ney",
+      "Risk Minimization" = "rm",
+      "Risk Minimization with Randomness" = "rmr",
+      "Clip-OGD" = "cogd"
+    ))
+
+  out$subtitle <- paste0(
+    "Means = ", paste(round(means, 2), collapse = ", "),
+    ";\nVariances = ", paste(round(variances, 2), collapse = ", ")
+  )
+
+  return(out)
+}
+
+# generate a risk plot
+createRiskPlot <- function(riskPlotData,
+                           title,
+                           ylab,
+                           st = NULL)
+{
+  out <- ggplot(
+    riskPlotData,
+    aes(x = unit, y = value, group = design,
+        color = Allocation, linetype = Estimator)) +
+      geom_line() +
+      ggtitle(title) +
+      ylab(ylab)
+
+  if (!is.null(st))
+  {
+    out <- out + geom_vline(xintercept = st)
+  }
+
+  return(out)
+}
