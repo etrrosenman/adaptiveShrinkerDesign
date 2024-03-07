@@ -223,7 +223,7 @@ meanRisks <- function(runningResults, causalEffects) {
   # difference in means estimates approach
   diffEsts <- matrix(
     t(sapply(runningResults, FUN = function(x) {x$diffInMeansEsts})),
-    ncol = K, nrow = N, byrow = TRUE
+    ncol = K, nrow = N, byrow = FALSE
   )
   diffEstRisks <- rowSums(
     (diffEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2
@@ -232,7 +232,7 @@ meanRisks <- function(runningResults, causalEffects) {
   # J-S approach
   sigmaEsts <- matrix(
     t(sapply(runningResults, FUN = function(x) { x$diffInMeansVars })),
-    ncol = K, nrow = N, byrow = TRUE
+    ncol = K, nrow = N, byrow = FALSE
   )
   shrinkageFactors <- (1 - (K - 2) * sigmaEsts /
                       matrix(rowSums(diffEsts^2), ncol = K, nrow = N))
@@ -240,7 +240,6 @@ meanRisks <- function(runningResults, causalEffects) {
   jsEstRisks <- rowSums(
     (jsEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2
   )
-
   return(list(diffEstRisks = diffEstRisks, jsEstRisks = jsEstRisks))
 }
 
@@ -265,3 +264,59 @@ jsRiskWrapper.rcpp <- function(ns, tau, V, ctrlArm = TRUE) {
   1/K*(sum(sigma) + (K - 2)*integrateFGH(0, Inf, sigma, xi)$approximate)
 }
 
+# data wrangling for plotting
+processPlotData <- function(riskData)
+{
+  out <- list()
+
+  out$riskPlotData <- riskData %>%
+    pivot_longer(cols = -unit) %>%
+    mutate(design = name) %>%
+    separate(name, c("estimator", "allocation"), sep = "EstRisks") %>%
+    relocate(design, .after = unit) %>%
+    mutate(allocation = str_sub(allocation, start = 2, end = 5)) %>%
+    mutate(estimator = forcats::as_factor(estimator)) %>%
+    mutate(allocation = forcats::as_factor(allocation)) %>%
+    mutate(Estimator = forcats::fct_recode(
+      estimator,
+      "Difference in Means" = "diff",
+      "James-Stein" = "js"
+    )) %>%
+    mutate(Allocation = forcats::fct_recode(
+      allocation,
+      "Equal Allocation" = "eq",
+      "Neyman Allocation" = "ney",
+      "Risk Minimization" = "rm",
+      "Risk Minimization with Randomness" = "rmr",
+      "Clip-OGD" = "cogd"
+    ))
+
+  out$subtitle <- paste0(
+    "Means = ", paste(round(means, 2), collapse = ", "),
+    ";\nVariances = ", paste(round(variances, 2), collapse = ", ")
+  )
+
+  return(out)
+}
+
+# generate a risk plot
+createRiskPlot <- function(riskPlotData,
+                           title,
+                           ylab,
+                           st = NULL)
+{
+  out <- ggplot(
+    riskPlotData,
+    aes(x = unit, y = value, group = design,
+        color = Allocation, linetype = Estimator)) +
+      geom_line() +
+      ggtitle(title) +
+      ylab(ylab)
+
+  if (!is.null(st))
+  {
+    out <- out + geom_vline(xintercept = st)
+  }
+
+  return(out)
+}
