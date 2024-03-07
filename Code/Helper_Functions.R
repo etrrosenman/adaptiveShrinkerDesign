@@ -29,7 +29,7 @@ jsRisk <- function(sigma, mu) {
 
   # return the integral
   invisible(capture.output(val <- 1/K*(sum(sigma) +
-    (K - 2)/gamma(q)*(pracma::quadinf(integrand, xa = 0, xb = Inf)$Q))))
+                                         (K - 2)/gamma(q)*(pracma::quadinf(integrand, xa = 0, xb = Inf)$Q))))
   return(val)
 }
 
@@ -103,11 +103,10 @@ jsRiskGradient <- function(sigma, mu) {
   # compute the derivative
   invisible(capture.output(
     val <- 1/K*(1 -
-      4*(K - 2)*sigma*pracma::quadinf(integrand2, xa = 0, xb = Inf)$Q +
-      sapply(1:K, FUN = function(i) {
-        pracma::quadinf(gradIntegrand, xa = 0, xb = Inf,
-                        index = i, K = K, sigma = sigma)$Q
-      }))
+                  4*(K - 2)*sigma*pracma::quadinf(integrand2, xa = 0, xb = Inf)$Q +
+                  sapply(1:K, FUN = function(i) {
+                    pracma::quadinf(gradIntegrand, xa = 0, xb = Inf, index = i, K = K, sigma = sigma)$Q
+                  }))
   ))
 
   # return the integral
@@ -131,13 +130,11 @@ jsRiskWrapperGradient <- function(ns, tau, V, ctrlArm = TRUE) {
   }
 
   # get gradient in terms of sample sizes
-  as.numeric(rbind(rep(-V[1]/ns[1]^2, K),
-                   diag(-V[-1]/ns[-1]^2)) %*% jsRiskGradient(sigma, mu))
+  as.numeric(rbind(rep(-V[1]/ns[1]^2, K), diag(-V[-1]/ns[-1]^2)) %*% jsRiskGradient(sigma, mu))
 }
 
 # gradient descent function
-gradDescent <- function(start, ns, tau, V, lr = 2e6, eps = 1e-8,
-                        ctrlArm = TRUE, print = FALSE) {
+gradDescent <- function(start, ns, tau, V, lr = 2e6, eps = 1e-8, ctrlArm = TRUE, print = FALSE) {
 
   # preliminaries
   pt <- start
@@ -164,11 +161,9 @@ gradDescent <- function(start, ns, tau, V, lr = 2e6, eps = 1e-8,
 }
 
 
-gradDescent.stepSize <- function(
-    start, ns, tau, V,
-    stepSizes = 10^seq(from = -2, to = 9, by = 0.5),
-    eps = 1e-1, ctrlArm = TRUE, print = FALSE
-) {
+gradDescent.stepSize <- function(start, ns, tau, V, stepSizes = 10^seq(from = -2, to = 9, by = 0.5),
+                                 eps = 1e-1, ctrlArm = TRUE, print = FALSE) {
+
   # preliminaries
   pt <- start
   diffMag <- Inf
@@ -184,8 +179,7 @@ gradDescent.stepSize <- function(
 
       # get the new point and its risk
       newpt <- pt - s*g
-      # project onto constraints
-      newpt <- newpt - 1/(K + 1)*(sum(newpt) - sum(start))
+      newpt <- newpt - 1/(K + 1)*(sum(newpt) - sum(start)) # project onto constraints
 
       if (min(newpt) < 0)
         list(pt = newpt, risk = Inf)
@@ -193,9 +187,7 @@ gradDescent.stepSize <- function(
         list(pt = newpt, risk = jsRiskWrapper(newpt, tau, V))
     })
 
-    newpt <- options[[
-      which.min(sapply(options, FUN = function(x) {x$risk}))
-    ]]$pt
+    newpt <- options[[which.min(sapply(options, FUN = function(x) {x$risk}))]]$pt
     diffMag <- sum((newpt - pt)^2)
     pt <- newpt
   }
