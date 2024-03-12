@@ -25,11 +25,11 @@ set.seed(seed)
 riskPath <- TRUE
 
 K <- 5        # number of active treatments
-N <- 5000     # eventual number of people in the trial
+N <- 1000     # eventual number of people in the trial
 numIterations <- 5  #20    # number of iterations
 
 # hyperparameters (no covariance across potential outcomes for now)
-trueMeans <- runif(K + 1, 0, 1)
+trueMeans <- runif(K + 1, 0, 0.2)
 trueVars <- trueMeans*(1 - trueMeans)
 causalEffects <- trueMeans[2:(K + 1)] - trueMeans[1]
 lr <- 1

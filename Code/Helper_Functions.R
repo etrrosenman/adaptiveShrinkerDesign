@@ -37,7 +37,7 @@ jsRisk <- function(sigma, mu) {
 jsRiskWrapper <- function(ns, tau, V, ctrlArm = TRUE) {
 
   # compute preliminaries
-  if (ctrlArm) {
+  if(ctrlArm) {
     K <- length(tau) - 1
     sigma <- (V/ns)[-1] + (V/ns)[1]
     mu <- (tau[-1] - tau[1])
@@ -118,7 +118,7 @@ jsRiskGradient <- function(sigma, mu) {
 jsRiskWrapperGradient <- function(ns, tau, V, ctrlArm = TRUE) {
 
   # compute preliminaries
-  if (ctrlArm) {
+  if(ctrlArm) {
     K <- length(tau) - 1
     sigma <- (V/ns)[-1] + (V/ns)[1]
     mu <- (tau[-1] - tau[1])
@@ -141,9 +141,9 @@ gradDescent <- function(start, ns, tau, V, lr = 2e6, eps = 1e-8, ctrlArm = TRUE,
   diffMag <- Inf
 
   # iteration loop
-  while (diffMag > eps) {
+  while(diffMag > eps) {
 
-    if (print)
+    if(print)
       print(as.numeric(jsRiskWrapper(pt, tau, V)))
 
     # get the gradient descent step
@@ -169,9 +169,9 @@ gradDescent.stepSize <- function(start, ns, tau, V, stepSizes = 10^seq(from = -2
   diffMag <- Inf
 
   # iteration loop
-  while (diffMag > eps) {
+  while(diffMag > eps) {
 
-    if (print)
+    if(print)
       print(as.numeric(jsRiskWrapper(pt, tau, V)))
 
     g <- jsRiskWrapperGradient(pt, tau, V)
@@ -181,7 +181,7 @@ gradDescent.stepSize <- function(start, ns, tau, V, stepSizes = 10^seq(from = -2
       newpt <- pt - s*g
       newpt <- newpt - 1/(K + 1)*(sum(newpt) - sum(start)) # project onto constraints
 
-      if (min(newpt) < 0)
+      if(min(newpt) < 0)
         list(pt = newpt, risk = Inf)
       else
         list(pt = newpt, risk = jsRiskWrapper(newpt, tau, V))
@@ -250,7 +250,7 @@ meanRisks <- function(runningResults, causalEffects) {
 jsRiskWrapper.rcpp <- function(ns, tau, V, ctrlArm = TRUE) {
 
   # compute preliminaries
-  if (ctrlArm) {
+  if(ctrlArm) {
     K <- length(tau) - 1
     sigma <- (V/ns)[-1] + (V/ns)[1]
     mu <- (tau[-1] - tau[1])
