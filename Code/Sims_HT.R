@@ -25,13 +25,13 @@ set.seed(seed)
 riskPath <- TRUE
 
 K <- 5        # number of active treatments
-N <- 1000     #5000   # eventual number of people in the trial
-numIterations <- 3  #20    # number of iterations
+N <- 5000     # eventual number of people in the trial
+numIterations <- 5  #20    # number of iterations
 
 # hyperparameters (no covariance across potential outcomes for now)
-means <- runif(K + 1, 0, 1)
-variances <- means*(1 - means)
-causalEffects <- means[2:(K + 1)] - means[1]
+trueMeans <- runif(K + 1, 0, 1)
+trueVars <- trueMeans*(1 - trueMeans)
+causalEffects <- trueMeans[2:(K + 1)] - trueMeans[1]
 lr <- 1
 
 # for parallelization
@@ -53,7 +53,7 @@ results <- lapply(1:numIterations, FUN = function(iter) {
 
   # sample all the potential outcomes
   set.seed(seed + iter)
-  pos <- rmvnorm(N, mean = means, sigma = diag(variances))
+  pos <- rmvnorm(N, mean = trueMeans, sigma = diag(trueVars))
 
   ######################################################
   ##         trial design 1: equal allocation         ##
@@ -117,12 +117,9 @@ results <- lapply(1:numIterations, FUN = function(iter) {
       trainedP <<- update - 1/(K + 1)*(sum(update) - sum(trainedP))
       pVals <<- rbind(pVals, trainedP)
 
-      print(trainedP)
-
-      if(i %% 100 == 0) {
+      if(i %% 1000 == 0) {
         print(trainedP)
         print(i)
-        browser()
       }
     }
 
@@ -131,7 +128,7 @@ results <- lapply(1:numIterations, FUN = function(iter) {
     wVals <<- rbind(wVals, W)
 
     # get the "outcome"
-    Y <- pos[i, W]
+    Y <- sum(pos[i, ] * W)
     yVals <<- c(yVals, Y)
 
     # return the current estimates
@@ -188,7 +185,7 @@ if (riskPath) {
   lines(x = 1:N, y = paths$jsEstRisks.eq, lwd = 3, col = 'red')
 #  lines(x = 1:N, y = paths$diffEstRisks.ney, lwd = 3, col = 'green')
 #  lines(x = 1:N, y = paths$jsEstRisks.ney, lwd = 3, col = 'purple')
-  lines(x = 1:N, y = paths$diffEsts.rm, lwd = 3, col = 'orange')
+  lines(x = 1:N, y = paths$diffEstRisks.rm, lwd = 3, col = 'orange')
   lines(x = 1:N, y = paths$jsEstRisks.rm, lwd = 3, col = 'gold')
 }
 
