@@ -57,7 +57,12 @@ run <- format(time.start, format = '%Y%m%d_%H%M')
 ##                   sampling loop                  ##
 ######################################################
 
+<<<<<<< Updated upstream
 runLoop <- function(iter) {
+=======
+results <- lapply(1:numIterations, FUN = function(iter) {
+#results <- mclapply(1:numIterations, FUN = function(iter) {
+>>>>>>> Stashed changes
 
   # print progress
   if (iter %% 10 == 0)
@@ -111,6 +116,11 @@ runLoop <- function(iter) {
                     jsEstRisks = rep(NA, N))
   }
 
+<<<<<<< Updated upstream
+=======
+  browser()
+  data.eq <- meanRisks(runningResults.eq, causalEffects)
+>>>>>>> Stashed changes
 
   #######################################################
   ##         trial design 2: neyman allocation         ##
@@ -376,6 +386,7 @@ runLoop <- function(iter) {
 
 }
 
+<<<<<<< Updated upstream
 if (runParallel)
 {
   results <- mclapply(1:numIterations, FUN = runLoop, mc.cores = no.cores)
@@ -383,6 +394,9 @@ if (runParallel)
 {
   results <- lapply(1:numIterations, FUN = runLoop)
 }
+=======
+})#, mc.cores = no.cores)
+>>>>>>> Stashed changes
 
 # get the averages
 paths <- data.frame(

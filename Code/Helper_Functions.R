@@ -210,7 +210,7 @@ meanRisks <- function(runningResults, causalEffects) {
 
   # constants
   N <- length(runningResults)
-  K <- length(runningResults[[1]]$diffInMeansEsts)
+  K <- length(runningResults[[1]]$ests)
 
   # difference in means estimates approach
   diffEsts <- matrix(
@@ -232,6 +232,15 @@ meanRisks <- function(runningResults, causalEffects) {
   jsEstRisks <- rowSums(
     (jsEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2
   )
+  diffEsts <- t(sapply(runningResults, FUN = function(x) {x$ests}))
+  diffEstRisks <- rowSums((diffEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2)
+
+  # J-S approach
+  sigmaEsts <- t(sapply(runningResults, FUN = function(x) {x$vars}))
+  shrinkageFactors <- (1 - (K - 2)*sigmaEsts/matrix(rowSums(diffEsts^2), ncol = K, nrow = N))
+  jsEsts <- shrinkageFactors*diffEsts
+  jsEstRisks <- rowSums((jsEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2)
+
   return(list(diffEstRisks = diffEstRisks, jsEstRisks = jsEstRisks))
 }
 
@@ -311,4 +320,71 @@ createRiskPlot <- function(riskPlotData,
   }
 
   return(out)
+}
+
+# wrapper function with C++ implementation for ht
+jsRiskWrapper.rcpp.ht <- function(ps, n, means, meanSqs, ctrlArm = TRUE) {
+
+  # compute preliminaries
+  if(ctrlArm) {
+
+    # get the terms corresponding to each arm
+    armSqTerms <- meanSqs * colSums(1/ps)
+
+    # get the contrast terms
+    contrastTerms <- (means[-1] - means[1])^2
+
+    # put it together
+    sigma <- 1/n^2*(armSqTerms[-1] + armSqTerms[1] + 1/n*contrastTerms)
+    mu <- (means[-1] - means[1])
+
+  } else {
+    browser()
+    # K <- length(tau)
+    # sigma <- (V/ns)
+    # mu <- tau
+  }
+
+  # compute the risk
+  xi <- sigma^(-1/2)*mu
+  1/K*(sum(sigma) + (K - 2)*integrateFGH(0, Inf, sigma, xi)$approximate)
+}
+
+# outer wrapper to get derivative (for now)
+jsRiskWrapper.rcpp.ht.2 <- function(newp, ps, assmnts, means, meanSqs, ctrlArm = TRUE) {
+
+  combinedp <- rbind(ps, newp)
+  n <- sum(assmnts) + 1
+  jsRiskWrapper.rcpp.ht(combinedp, n, means, meanSqs, ctrlArm = TRUE)
+
+}
+
+
+# wrapper function for gradient in HT implementation
+jsRiskWrapperGradient.ht <- function(newp, ps, n, means, meanSqs, ctrlArm = TRUE) {
+
+  # should we be appending the candidate p vector or not...
+  combinedp <- rbind(ps, newp)
+  n <- n + 1
+
+  # compute preliminaries
+  if(ctrlArm) {
+
+    # get the terms corresponding to each arm
+    armSqTerms <- meanSqs * colSums(1/combinedp)
+
+    # get the contrast terms
+    contrastTerms <- (means[-1] - means[1])^2
+
+    # put it together
+    sigma <- 1/n^2*(armSqTerms[-1] + armSqTerms[1] + 1/n*contrastTerms)
+    mu <- (means[-1] - means[1])
+
+  } else {
+    browser()
+  }
+
+  # get gradient in terms of p
+  as.numeric(1/n^2*rbind(rep(-meanSqs[1]/newp[1]^2, K), diag(-meanSqs[-1]/newp[-1]^2))
+             %*% jsRiskGradient(sigma, mu))
 }
