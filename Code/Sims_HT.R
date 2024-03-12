@@ -13,23 +13,26 @@ sourceCpp(here::here("Code", "numIntegrate.cpp"))
 # TEMP
 st <- 100
 
+
 ######################################################
 ##                    constants                     ##
 ######################################################
 
+# seed
 seed <- 2024
 set.seed(seed)
 
-riskPath <- FALSE
+riskPath <- TRUE
 
-K <- 5    # number of active treatments
-N <- 1000#5000   # eventual number of people in the trial
-numIterations <- 3#20    # number of iterations
+K <- 5        # number of active treatments
+N <- 1000     #5000   # eventual number of people in the trial
+numIterations <- 3  #20    # number of iterations
 
 # hyperparameters (no covariance across potential outcomes for now)
 means <- runif(K + 1, 0, 1)
 variances <- means*(1 - means)
 causalEffects <- means[2:(K + 1)] - means[1]
+lr <- 1
 
 # for parallelization
 no.cores <- detectCores() - 1
@@ -94,7 +97,6 @@ results <- lapply(1:numIterations, FUN = function(iter) {
   wVals <- c()
   yVals <- c()
   trainedP <- rep(1/(K+1), K+1)
-  lr <- 1
 
   # run the "trial"
   runningResults.rm <- lapply(1:N, FUN = function(i) {
