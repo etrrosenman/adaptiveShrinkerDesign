@@ -24,6 +24,23 @@ public:
   }
 };
 
+class dfFunc: public Func
+{
+private:
+  NumericVector B;
+  NumericVector sigma;
+  Int32 index;
+public:
+  dfFunc(NumericVector B_, NumericVector sigma_, Int32 index_) : B(B_), sigma(sigma_), index(index_) {}
+
+  double operator()(const double& t) const
+  {
+    fFunc f(B);
+
+    return -f(t)*1.0/(1 + 2*t*sigma[index - 1])*t;
+  }
+};
+
 class gFunc: public Func
 {
 private:
@@ -44,6 +61,23 @@ public:
   }
 };
 
+class dgFunc: public Func
+{
+private:
+  NumericVector B;
+  NumericVector xi;
+  Int32 index;
+public:
+  dgFunc(NumericVector B_, NumericVector xi_, Int32 index_) : B(B_), xi(xi_), index(index_) {}
+
+  double operator()(const double& t) const
+  {
+    gFunc g(B, xi);
+    return g(t)*2*((pow(xi[index - 1], 2.0) * B[index - 1] * pow(t, 2.0))/
+             pow((2*t*B[index - 1] + 1), 2.0));
+  }
+};
+
 class hFunc: public Func
 {
 private:
@@ -61,6 +95,24 @@ public:
       total += pow(B[i], 3.0)/(1.0 + 2.0*t*B[i]) + pow(B[i], 3.0)*pow(xi[i], 2.0)/pow(1.0 + 2.0*t*B[i], 2.0);
     }
     return total;
+  }
+};
+
+class fgFunc: public Func
+{
+private:
+  NumericVector B;
+  NumericVector xi;
+public:
+  fgFunc(NumericVector B_, NumericVector xi_) : B(B_), xi(xi_) {}
+
+  double operator()(const double& t) const
+  {
+
+    fFunc f(B);
+    gFunc g(B, xi);
+
+    return f(t) * g(t);
   }
 };
 
@@ -90,6 +142,45 @@ public:
 };
 
 // [[Rcpp::export]]
+Rcpp::List myf(const double& t, NumericVector B)
+{
+  fFunc f(B);
+
+  return Rcpp::List::create(
+    Rcpp::Named("f") = f(t)
+  );}
+
+// [[Rcpp::export]]
+Rcpp::List myg(const double& t, NumericVector B, NumericVector xi)
+{
+  gFunc g(B, xi);
+
+  return Rcpp::List::create(
+    Rcpp::Named("g") = g(t)
+  );}
+
+
+// [[Rcpp::export]]
+Rcpp::List mydf(const double& t, NumericVector B, NumericVector sigma, Int32 index)
+{
+  dfFunc df(B, sigma, index);
+
+  return Rcpp::List::create(
+    Rcpp::Named("df") = df(t)
+  );}
+
+// [[Rcpp::export]]
+Rcpp::List mydg(const double& t, NumericVector B, NumericVector xi, Int32 index)
+{
+  dgFunc dg(B, xi, index);
+
+  return Rcpp::List::create(
+    Rcpp::Named("dg") = dg(t)
+  );}
+
+
+
+// [[Rcpp::export]]
 Rcpp::List fgh(const double& t, NumericVector B, NumericVector xi)
 {
   fFunc f(B);
@@ -100,14 +191,6 @@ Rcpp::List fgh(const double& t, NumericVector B, NumericVector xi)
     Rcpp::Named("g") = g(t),
     Rcpp::Named("h") = h(t)
   );}
-
-
-// [[Rcpp::export]]
-double integrand(const double& t, NumericVector B, NumericVector xi)
-{
-  fghFunc fgh(B, xi);
-  return fgh(t);
-}
 
 
 // [[Rcpp::export]]
@@ -137,6 +220,22 @@ Rcpp::List integrateH(const double& lower, const double& upper, NumericVector B,
     Rcpp::Named("error_code") = err_code
   );
 }
+
+// [[Rcpp::export]]
+Rcpp::List integrateFG(const double& lower, const double& upper, NumericVector B, NumericVector xi)
+{
+
+  fgFunc fg(B, xi);
+  double err_est;
+  int err_code;
+  const double res = integrate(fg, lower, upper, err_est, err_code);
+  return Rcpp::List::create(
+    Rcpp::Named("approximate") = res,
+    Rcpp::Named("error_estimate") = err_est,
+    Rcpp::Named("error_code") = err_code
+  );
+}
+
 
 // [[Rcpp::export]]
 Rcpp::List integrateFGH(const double& lower, const double& upper, NumericVector B, NumericVector xi)

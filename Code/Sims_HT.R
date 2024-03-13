@@ -26,7 +26,7 @@ riskPath <- TRUE
 
 K <- 8        # number of active treatments
 N <- 5000     # eventual number of people in the trial
-numIterations <- 20    # number of iterations
+numIterations <- 1    # number of iterations
 
 # hyperparameters (no covariance across potential outcomes for now)
 trueMeans <- runif(K + 1, 0, 0.2)
@@ -88,9 +88,9 @@ results <- lapply(1:numIterations, FUN = function(iter) {
   })
   data.eq <- meanRisks(runningResults.eq, causalEffects)
 
-  #######################################################
-  ##         trial design 2: risk minimization         ##
-  #######################################################
+  ##########################################################
+  ##         trial design 3: EB risk minimization         ##
+  ##########################################################
 
   # prepare for HT estimation
   pVals <- matrix(1/(K + 1), nrow = st, ncol = K + 1) # burn in period
@@ -110,6 +110,8 @@ results <- lapply(1:numIterations, FUN = function(iter) {
       priorPs <- pVals[1:(i-1),]
 
       # do a gradient step on p
+      #browser()
+      #grad2 <- jsRiskWrapperGradient.ht.cpp(trainedP, priorPs, sum(wVals), means, meanSqs)
       grad <- jsRiskWrapperGradient.ht(trainedP, priorPs, sum(wVals), means, meanSqs)
       update <- trainedP - lr*grad
 

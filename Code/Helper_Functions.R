@@ -78,6 +78,8 @@ jsRiskGradient <- function(sigma, mu) {
        2*xi^2*sigma^2/(2*t*sigma + 1)^3)[index]
   }
 
+  browser()
+
   # integrand functions
   integrand2 <- function(t) {
     f(t)*g(t)
@@ -246,7 +248,7 @@ meanRisks <- function(runningResults, causalEffects) {
 }
 
 
-# wrapper function with C++ implementation
+# wrapper function for risk with C++ implementation
 jsRiskWrapper.rcpp <- function(ns, tau, V, ctrlArm = TRUE) {
 
   # compute preliminaries
@@ -360,7 +362,6 @@ jsRiskWrapper.rcpp.ht.2 <- function(newp, ps, assmnts, means, meanSqs, ctrlArm =
 
 }
 
-
 # wrapper function for gradient in HT implementation
 jsRiskWrapperGradient.ht <- function(newp, ps, n, means, meanSqs, ctrlArm = TRUE) {
 
@@ -389,3 +390,79 @@ jsRiskWrapperGradient.ht <- function(newp, ps, n, means, meanSqs, ctrlArm = TRUE
   as.numeric(1/n^2*rbind(rep(-meanSqs[1]/newp[1]^2, K), diag(-meanSqs[-1]/newp[-1]^2))
              %*% jsRiskGradient(sigma, mu))
 }
+
+# wrapper function for gradient in HT implementation with RCPP
+jsRiskWrapperGradient.ht.cpp <- function(newp, ps, n, means, meanSqs, ctrlArm = TRUE) {
+
+  # should we be appending the candidate p vector or not...
+  combinedp <- rbind(ps, newp)
+  n <- n + 1
+
+  # compute preliminaries
+  if(ctrlArm) {
+
+    # get the terms corresponding to each arm
+    armSqTerms <- meanSqs * colSums(1/combinedp)
+
+    # get the contrast terms
+    contrastTerms <- (means[-1] - means[1])^2
+
+    # put it together
+    sigma <- 1/n^2*(armSqTerms[-1] + armSqTerms[1] + 1/n*contrastTerms)
+    mu <- (means[-1] - means[1])
+
+  } else {
+    browser()
+  }
+
+  # construct the matrices
+  A <- diag(sigma^3)
+  B <- diag(sigma)
+  p <- 1
+  q <- 2
+
+  # component functions
+  f <- function(t) {
+    prod(1 + 2*t*B)^(-1/2)
+  }
+  df <- function(t, index) {
+    -f(t)*1/(1 + 2*t*sigma[index])*t
+  }
+
+  g <- function(t) {
+    exp(1/2*(sum(xi^2/(1 + 2*t*sigma)) - sum(xi^2)))
+  }
+  dg <- function(t, index) {
+    g(t)*2*((xi^2 * sigma * t^2)/(2*t*sigma + 1)^2)[index]
+  }
+
+  h <- function(t) {
+    sum(sigma^3/(1 + 2*t*sigma) + sigma^3*xi^2/(1 + 2*t*sigma)^2)
+  }
+  dh <- function(t, index) {
+    (sigma^2*(4*t*sigma + 3)/(2*t*sigma + 1)^2 +
+       2*xi^2*sigma^2/(2*t*sigma + 1)^3)[index]
+  }
+
+  # full grad integrand
+  gradIntegrand <- function(t, index, K, sigma) {
+    df(t, index)*g(t)*((K^2 - 4)*h(t)*t - 2*(K - 2)*sum(sigma^2)) +
+      f(t)*dg(t, index)*((K^2 - 4)*h(t)*t - 2*(K - 2)*sum(sigma^2)) +
+      f(t)*g(t)*((K^2 - 4)*dh(t, index)*t)
+  }
+
+  # get gradient in terms of p
+  browser()
+  xi <- sigma^(-1/2)*mu
+  jsRiskGrad <-  1/K*
+    (1 - 4*(K - 2)*sigma*integrateFG(0, Inf, sigma, xi)$approximate +
+                  sapply(1:K, FUN = function(i) {
+                    pracma::quadinf(gradIntegrand, xa = 0, xb = Inf, index = i, K = K, sigma = sigma)$Q
+                  }))
+
+
+  # get gradient in terms of p
+  as.numeric(1/n^2*rbind(rep(-meanSqs[1]/newp[1]^2, K), diag(-meanSqs[-1]/newp[-1]^2))
+             %*% jsRiskGrad)
+}
+
