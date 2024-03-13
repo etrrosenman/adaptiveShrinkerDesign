@@ -110,9 +110,8 @@ results <- lapply(1:numIterations, FUN = function(iter) {
       priorPs <- pVals[1:(i-1),]
 
       # do a gradient step on p
-      #browser()
-      #grad2 <- jsRiskWrapperGradient.ht.cpp(trainedP, priorPs, sum(wVals), means, meanSqs)
-      grad <- jsRiskWrapperGradient.ht(trainedP, priorPs, sum(wVals), means, meanSqs)
+      grad <- jsRiskWrapperGradient.ht.cpp(trainedP, priorPs, sum(wVals), means, meanSqs)
+#      grad <- jsRiskWrapperGradient.ht(trainedP, priorPs, sum(wVals), means, meanSqs)
       update <- trainedP - lr*grad
 
       # project onto the constraints
