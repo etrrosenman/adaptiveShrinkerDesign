@@ -24,9 +24,9 @@ set.seed(seed)
 
 riskPath <- TRUE
 
-K <- 5        # number of active treatments
-N <- 1000     # eventual number of people in the trial
-numIterations <- 5  #20    # number of iterations
+K <- 8        # number of active treatments
+N <- 5000     # eventual number of people in the trial
+numIterations <- 20    # number of iterations
 
 # hyperparameters (no covariance across potential outcomes for now)
 trueMeans <- runif(K + 1, 0, 0.2)
