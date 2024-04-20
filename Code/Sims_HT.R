@@ -25,14 +25,14 @@ set.seed(seed)
 riskPath <- TRUE
 
 K <- 8        # number of active treatments
-N <- 5000     # eventual number of people in the trial
-numIterations <- 1    # number of iterations
+N <- 2000     # eventual number of people in the trial
+numIterations <- 25    # number of iterations
 
 # hyperparameters (no covariance across potential outcomes for now)
-trueMeans <- runif(K + 1, 0, 0.2)
-trueVars <- trueMeans*(1 - trueMeans)
+trueMeans <- runif(K + 1, 0, 0.1)
+trueVars <- 2*trueMeans*(1 - trueMeans)
 causalEffects <- trueMeans[2:(K + 1)] - trueMeans[1]
-lr <- 1
+lr <- 10
 
 # for parallelization
 no.cores <- detectCores() - 1
@@ -120,7 +120,6 @@ results <- lapply(1:numIterations, FUN = function(iter) {
 
       if(i %% 1000 == 0) {
         print(trainedP)
-        print(i)
       }
     }
 
@@ -143,7 +142,7 @@ results <- lapply(1:numIterations, FUN = function(iter) {
       contrastTerms <- (means[-1] - means[1])^2
       sigma <- 1/i^2*(armSqTerms[-1] + armSqTerms[1] + 1/i*contrastTerms)
     } else{
-      sigma <- rep(1, K) # hacky fix for now
+      sigma <- rep(1, K) # hacky fix for now (USE DROP = FALSE)
     }
 
     # return means and variances

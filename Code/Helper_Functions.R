@@ -426,3 +426,69 @@ jsRiskWrapperGradient.ht.cpp <- function(newp, ps, n, means, meanSqs, ctrlArm = 
              %*% jsRiskGrad)
 }
 
+# summary stats
+summaryStats <- function(rawData, pos) {
+
+  # extract the samples
+  yVals <- sapply(rawData, FUN = function(x) {x$Y})
+  wVals <- t(sapply(rawData, FUN = function(x) {x$W}))
+  pMat <- t(sapply(rawData, FUN = function(x) {x$pVals}))
+  n <- length(yVals)
+
+  # get the horvitz thompson ests
+  means <- apply(yVals*wVals/pMat, 2, cumsum)/apply(wVals, 2, length)
+  htEsts <- means[,-1] - means[,1]
+
+  # get the horvitz thompson variances
+  meanSqs <- apply(yVals^2*wVals/pMat, 2, cumsum)/apply(wVals, 2, length)
+  armSqs <- meanSqs * apply(1/pMat, 2, cumsum)
+  htVars <- (1/1:n)^2*(armSqs[,-1] + armSqs[,1] + 1/(1:n)*htEsts^2)
+
+  # get the true horvitz thompson variances
+  trueMeanSqs <- colMeans(pos^2)
+  trueArmSqs <- trueMeanSqs * apply(1/pMat, 2, cumsum)
+
+  trueHtVars <- (1/1:n)^2*(trueArmSqs[,-1] + trueArmSqs[,1] +
+                         1/(1:n)*matrix(rep(causalEffects^2, N), nrow = N, ncol = K, byrow = TRUE))
+
+  # return everything
+  list(htEsts = htEsts,
+       htVars = htVars,
+       trueHtVars = trueHtVars)
+
+}
+
+# mean risks function using summary stats
+meanRisks_ss <- function(data, causalEffects) {
+
+  # horvitz thompson estimation approach
+  htEstRisks <- rowSums(
+    (data$htEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2
+  )
+
+  # J-S approach
+  shrinkageFactors <- (1 - (K - 2) * data$htVars /
+                         matrix(rowSums(data$htEsts^2), ncol = K, nrow = N))
+  jsEsts <- shrinkageFactors * data$htEsts
+  jsEstRisks <- rowSums(
+    (jsEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2
+  )
+
+  # J-S with clipping
+  jsclipEsts <- pmax(shrinkageFactors, 0) * data$htEsts
+  jsClipEstRisks <- rowSums(
+    (jsclipEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2
+  )
+
+  # oracle J-S with clipping
+  shrinkageFactors.o <- (1 - (K - 2) * data$trueHtVars /
+                         matrix(rowSums(data$htEsts^2), ncol = K, nrow = N))
+  jsEsts.o <- shrinkageFactors.o * data$htEsts
+  jsEstRisks.o <- rowSums(
+    (jsEsts.o - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2
+  )
+
+  return(list(htEstRisks = htEstRisks, jsEstRisks = jsEstRisks,
+              jsClipEstRisks = jsClipEstRisks, jsEstRisks.o = jsEstRisks.o))
+}
+
