@@ -16,7 +16,7 @@ sourceCpp(here::here("Code", "numIntegrate.cpp"))
 seed <- 2022
 
 riskPath <- FALSE
-K <- 1    # number of active treatments
+K <- 1    # number of active treatments (total treatments = K + 1)
 N <- 2000   # eventual number of people in the trial
 st <- 100   # number of people in the trial at which point we report results
 # interval <- N - st      # interval at which to update parameters
