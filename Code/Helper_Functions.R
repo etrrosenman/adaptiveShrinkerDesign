@@ -37,7 +37,7 @@ jsRisk <- function(sigma, mu) {
 jsRiskWrapper <- function(ns, tau, V, ctrlArm = TRUE) {
 
   # compute preliminaries
-  if (ctrlArm) {
+  if(ctrlArm) {
     K <- length(tau) - 1
     sigma <- (V/ns)[-1] + (V/ns)[1]
     mu <- (tau[-1] - tau[1])
@@ -118,7 +118,7 @@ jsRiskGradient <- function(sigma, mu) {
 jsRiskWrapperGradient <- function(ns, tau, V, ctrlArm = TRUE) {
 
   # compute preliminaries
-  if (ctrlArm) {
+  if(ctrlArm) {
     K <- length(tau) - 1
     sigma <- (V/ns)[-1] + (V/ns)[1]
     mu <- (tau[-1] - tau[1])
@@ -141,9 +141,9 @@ gradDescent <- function(start, ns, tau, V, lr = 2e6, eps = 1e-8, ctrlArm = TRUE,
   diffMag <- Inf
 
   # iteration loop
-  while (diffMag > eps) {
+  while(diffMag > eps) {
 
-    if (print)
+    if(print)
       print(as.numeric(jsRiskWrapper(pt, tau, V)))
 
     # get the gradient descent step
@@ -169,9 +169,9 @@ gradDescent.stepSize <- function(start, ns, tau, V, stepSizes = 10^seq(from = -2
   diffMag <- Inf
 
   # iteration loop
-  while (diffMag > eps) {
+  while(diffMag > eps) {
 
-    if (print)
+    if(print)
       print(as.numeric(jsRiskWrapper(pt, tau, V)))
 
     g <- jsRiskWrapperGradient(pt, tau, V)
@@ -181,7 +181,7 @@ gradDescent.stepSize <- function(start, ns, tau, V, stepSizes = 10^seq(from = -2
       newpt <- pt - s*g
       newpt <- newpt - 1/(K + 1)*(sum(newpt) - sum(start)) # project onto constraints
 
-      if (min(newpt) < 0)
+      if(min(newpt) < 0)
         list(pt = newpt, risk = Inf)
       else
         list(pt = newpt, risk = jsRiskWrapper(newpt, tau, V))
@@ -210,20 +210,21 @@ meanRisks <- function(runningResults, causalEffects) {
 
   # constants
   N <- length(runningResults)
-  K <- length(runningResults[[1]]$diffInMeansEsts)
+  K <- length(runningResults[[1]]$ests)
 
   # difference in means estimates approach
   diffEsts <- matrix(
-    t(sapply(runningResults, FUN = function(x) {x$diffInMeansEsts})),
+    t(sapply(runningResults, FUN = function(x) {x$ests})),
     ncol = K, nrow = N, byrow = FALSE
   )
+
   diffEstRisks <- rowSums(
     (diffEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2
   )
 
   # J-S approach
   sigmaEsts <- matrix(
-    t(sapply(runningResults, FUN = function(x) { x$diffInMeansVars })),
+    t(sapply(runningResults, FUN = function(x) { x$vars })),
     ncol = K, nrow = N, byrow = FALSE
   )
   shrinkageFactors <- (1 - (K - 2) * sigmaEsts /
@@ -232,15 +233,24 @@ meanRisks <- function(runningResults, causalEffects) {
   jsEstRisks <- rowSums(
     (jsEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2
   )
+  diffEsts <- t(sapply(runningResults, FUN = function(x) {x$ests}))
+  diffEstRisks <- rowSums((diffEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2)
+
+  # J-S approach
+  sigmaEsts <- t(sapply(runningResults, FUN = function(x) {x$vars}))
+  shrinkageFactors <- (1 - (K - 2)*sigmaEsts/matrix(rowSums(diffEsts^2), ncol = K, nrow = N))
+  jsEsts <- shrinkageFactors*diffEsts
+  jsEstRisks <- rowSums((jsEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2)
+
   return(list(diffEstRisks = diffEstRisks, jsEstRisks = jsEstRisks))
 }
 
 
-# wrapper function with C++ implementation
+# wrapper function for risk with C++ implementation
 jsRiskWrapper.rcpp <- function(ns, tau, V, ctrlArm = TRUE) {
 
   # compute preliminaries
-  if (ctrlArm) {
+  if(ctrlArm) {
     K <- length(tau) - 1
     sigma <- (V/ns)[-1] + (V/ns)[1]
     mu <- (tau[-1] - tau[1])
@@ -312,3 +322,173 @@ createRiskPlot <- function(riskPlotData,
 
   return(out)
 }
+
+# wrapper function with C++ implementation for ht
+jsRiskWrapper.rcpp.ht <- function(ps, n, means, meanSqs, ctrlArm = TRUE) {
+
+  # compute preliminaries
+  if(ctrlArm) {
+
+    # get the terms corresponding to each arm
+    armSqTerms <- meanSqs * colSums(1/ps)
+
+    # get the contrast terms
+    contrastTerms <- (means[-1] - means[1])^2
+
+    # put it together
+    sigma <- 1/n^2*(armSqTerms[-1] + armSqTerms[1] + 1/n*contrastTerms)
+    mu <- (means[-1] - means[1])
+
+  } else {
+    browser()
+    # K <- length(tau)
+    # sigma <- (V/ns)
+    # mu <- tau
+  }
+
+  # compute the risk
+  xi <- sigma^(-1/2)*mu
+  1/K*(sum(sigma) + (K - 2)*integrateFGH(0, Inf, sigma, xi)$approximate)
+}
+
+# outer wrapper to get derivative (for now)
+jsRiskWrapper.rcpp.ht.2 <- function(newp, ps, assmnts, means, meanSqs, ctrlArm = TRUE) {
+
+  combinedp <- rbind(ps, newp)
+  n <- sum(assmnts) + 1
+  jsRiskWrapper.rcpp.ht(combinedp, n, means, meanSqs, ctrlArm = TRUE)
+
+}
+
+# wrapper function for gradient in HT implementation
+jsRiskWrapperGradient.ht <- function(newp, ps, n, means, meanSqs, ctrlArm = TRUE) {
+
+  # should we be appending the candidate p vector or not...
+  combinedp <- rbind(ps, newp)
+  n <- n + 1
+
+  # compute preliminaries
+  if(ctrlArm) {
+
+    # get the terms corresponding to each arm
+    armSqTerms <- meanSqs * colSums(1/combinedp)
+
+    # get the contrast terms
+    contrastTerms <- (means[-1] - means[1])^2
+
+    # put it together
+    sigma <- 1/n^2*(armSqTerms[-1] + armSqTerms[1] + 1/n*contrastTerms)
+    mu <- (means[-1] - means[1])
+
+  } else {
+    browser()
+  }
+
+  # get gradient in terms of p
+  as.numeric(1/n^2*rbind(rep(-meanSqs[1]/newp[1]^2, K), diag(-meanSqs[-1]/newp[-1]^2))
+             %*% jsRiskGradient(sigma, mu))
+}
+
+# wrapper function for gradient in HT implementation with RCPP
+jsRiskWrapperGradient.ht.cpp <- function(newp, ps, n, means, meanSqs, ctrlArm = TRUE) {
+
+  # should we be appending the candidate p vector or not...
+  combinedp <- rbind(ps, newp)
+  n <- n + 1
+
+  # compute preliminaries
+  if(ctrlArm) {
+
+    # get the terms corresponding to each arm
+    armSqTerms <- meanSqs * colSums(1/combinedp)
+
+    # get the contrast terms
+    contrastTerms <- (means[-1] - means[1])^2
+
+    # put it together
+    sigma <- 1/n^2*(armSqTerms[-1] + armSqTerms[1] + 1/n*contrastTerms)
+    mu <- (means[-1] - means[1])
+
+  } else {
+    browser()
+  }
+
+  # get gradient in terms of p
+  xi <- sigma^(-1/2)*mu
+  jsRiskGrad <-  1/K*
+    (1 - 4*(K - 2)*sigma*integrateFG(0, Inf, sigma, xi)$approximate +
+                  sapply(1:K, FUN = function(i) {
+                    integrateGI(0, Inf, B = sigma, xi = xi, index = i)$approximate
+                  }))
+
+  # return gradient in terms of p
+  as.numeric(1/n^2*rbind(rep(-meanSqs[1]/newp[1]^2, K), diag(-meanSqs[-1]/newp[-1]^2))
+             %*% jsRiskGrad)
+}
+
+# summary stats
+summaryStats <- function(rawData, pos) {
+
+  # extract the samples
+  yVals <- sapply(rawData, FUN = function(x) {x$Y})
+  wVals <- t(sapply(rawData, FUN = function(x) {x$W}))
+  pMat <- t(sapply(rawData, FUN = function(x) {x$pVals}))
+  n <- length(yVals)
+
+  # get the horvitz thompson ests
+  means <- apply(yVals*wVals/pMat, 2, cumsum)/apply(wVals, 2, length)
+  htEsts <- means[,-1] - means[,1]
+
+  # get the horvitz thompson variances
+  meanSqs <- apply(yVals^2*wVals/pMat, 2, cumsum)/apply(wVals, 2, length)
+  armSqs <- meanSqs * apply(1/pMat, 2, cumsum)
+  htVars <- (1/1:n)^2*(armSqs[,-1] + armSqs[,1] + 1/(1:n)*htEsts^2)
+
+  # get the true horvitz thompson variances
+  trueMeanSqs <- colMeans(pos^2)
+  trueArmSqs <- trueMeanSqs * apply(1/pMat, 2, cumsum)
+
+  trueHtVars <- (1/1:n)^2*(trueArmSqs[,-1] + trueArmSqs[,1] +
+                         1/(1:n)*matrix(rep(causalEffects^2, N), nrow = N, ncol = K, byrow = TRUE))
+
+  # return everything
+  list(htEsts = htEsts,
+       htVars = htVars,
+       trueHtVars = trueHtVars)
+
+}
+
+# mean risks function using summary stats
+meanRisks_ss <- function(data, causalEffects) {
+
+  # horvitz thompson estimation approach
+  htEstRisks <- rowSums(
+    (data$htEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2
+  )
+
+  # J-S approach
+  shrinkageFactors <- (1 - (K - 2) * data$htVars /
+                         matrix(rowSums(data$htEsts^2), ncol = K, nrow = N))
+  jsEsts <- shrinkageFactors * data$htEsts
+  jsEstRisks <- rowSums(
+    (jsEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2
+  )
+
+  # J-S with clipping
+  jsclipEsts <- pmax(shrinkageFactors, 0) * data$htEsts
+  jsClipEstRisks <- rowSums(
+    (jsclipEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2
+  )
+
+  # oracle J-S with clipping
+  shrinkageFactors.o <- (1 - (K - 2) * data$trueHtVars /
+                         matrix(rowSums(data$htEsts^2), ncol = K, nrow = N))
+  jsEsts.o <- shrinkageFactors.o * data$htEsts
+  jsEstRisks.o <- rowSums(
+    (jsEsts.o - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2
+  )
+
+  return(list(htEstRisks = htEstRisks, jsEstRisks = jsEstRisks,
+              jsClipEstRisks = jsClipEstRisks, jsEstRisks.o = jsEstRisks.o))
+}
+
