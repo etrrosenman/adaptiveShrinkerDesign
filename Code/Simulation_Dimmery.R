@@ -4,10 +4,6 @@
 # Dec 2024
 ##################################################################
 
-# TODO
-# figure out what scenario Rosenman estimator works better
-# Add in error bars
-
 library(MASS)
 library(patchwork)
 library(purrr)
@@ -24,19 +20,24 @@ n.experiments <- 10
 n.sims <- 10
 
 # number of active treatments
-K <- 29
+K <- 99
 # total treatments = K + 1
+
+# number of units in each arm
+n.k <- 10
 # number of units in each simulation
-# NEEDS TO BE DIVISIBLE BY K + 1
-N <- 300
+N <- n.k * (K + 1)
 
 # mean of control group
 mu0 <- 2
+# treatment effect mean and standard deviation
+tau.mean <- 0.5
+tau.sd <- 0.1
 
-# covariance
-# Sigma <- diag(K + 1)
+# covariance of Y
+Sigma <- diag(rep(100, K + 1))
 # heteroskedastic!
-Sigma <- diag(c(rep(1, 10), rep(5, 10), rep(10, 10)))
+# Sigma <- diag(c(rep(1, 10), rep(5, 10), rep(10, 10)))
 
 ############################
 # Generate data
@@ -52,7 +53,7 @@ gen.data <- function(N, mu, Sigma)
   # generate W treatment assignment
   # assume completely randomized experiment
   ind <- NULL
-  for (k in 0:K) { ind <- c(ind, rep(k, N/(K + 1))) }
+  for (k in 0:K) { ind <- c(ind, rep(k, n.k)) }
   W <- sample(ind)
 
   # generate Yobs
@@ -74,18 +75,20 @@ gen.data <- function(N, mu, Sigma)
 
 calc.dimmery.mu.js <- function(Yobs, W)
 {
+  # Yobs = sim.data$Yobs; W = sim.data$W
+
   # naive estimator
   K <- length(table(W)) - 1
   mu.hat <- purrr::map_dbl(0:K, ~mean(Yobs[W == .x]))
 
   # STANDARD ERROR estimates
   # IMPORTANT: THIS IS SQUARED STANDARD ERROR NOT VARIANCE
-  sigma2.mu.hat <- purrr::map_dbl(0:K, ~var(Yobs[W == .x]) / length(W == .x))
+  sigma2.mu.hat <- purrr::map_dbl(0:K, ~var(Yobs[W == .x]) / sum(W == .x))
 
   # dimmery JS
   mbar <- mean(mu.hat)
   s2 <- sum((mu.hat - mbar)^2)
-  xi <- purrr::map_dbl(sigma2.mu.hat, ~min(c(.x * (K - 3) / s2, 1)))
+  xi <- purrr::map_dbl(sigma2.mu.hat, ~min(c(.x * (K - 1) / s2, 1)))
   mu.hat.js <- purrr::map2_dbl(xi, mu.hat, ~mbar + (1 - .x) * (.y - mbar))
 
   # variance estimator
@@ -122,9 +125,9 @@ calc.rosenman.tau.js <- function(Yobs, W)
 
   # variance estimates
   sigma2.mu.hat <- purrr::map_dbl(0:K, ~var(Yobs[W == .x]))
-  n <- purrr::map_dbl(0:K, ~length(W == .x))
-  sigma2.tau.hat <- sigma2.mu.hat[2:(K + 1)] / n[2:(K + 1)] +
-    sigma2.mu.hat[1] / n[1]
+  n.k <- purrr::map_dbl(0:K, ~sum(W == .x))
+  sigma2.tau.hat <- sigma2.mu.hat[2:(K + 1)] / n.k[2:(K + 1)] +
+    sigma2.mu.hat[1] / n.k[1]
 
   # Rosenman JS
   tau.hat.js <- tau.hat.naive *
@@ -160,7 +163,6 @@ calc.tau.dm <- function(mu.hat)
 
 run.one.sim.mu <- function(N, mu, Sigma)
 {
-  # generate data
   sim.data <- gen.data(N, mu, Sigma)
 
   K <- nrow(Sigma) - 1
@@ -227,17 +229,21 @@ run.one.sim.tau <- function(N, mu, Sigma)
 # within an experiment, tau is fixed
 ############################
 
-run.one.experiment.mu <- function(seed, N, mu0, Sigma, n.sims)
+run.one.experiment.mu <- function(seed,
+                                  N,
+                                  tau.mean, tau.sd,
+                                  mu0, Sigma,
+                                  n.sims)
 {
   # generate treatment effect and arm means
   set.seed(seed)
-  tau <- rnorm(K, mean = 0.5, sd = 0.3)
+  tau <- rnorm(K, mean = tau.mean, sd = tau.sd)
   mu <- c(mu0, mu0 + tau)
 
   # run across all simulations
   mu.experiment.results <- purrr::map_dfr(
     1:n.sims,
-    ~run.one.sim.mu(N, mu, Sigma),
+    ~run.one.sim.mu(N = N, mu = mu, Sigma = Sigma),
     .id = "simID"
   ) %>%
     mutate(simID = as.integer(simID))
@@ -261,11 +267,15 @@ run.one.experiment.mu <- function(seed, N, mu0, Sigma, n.sims)
 # within an experiment, tau is fixed
 ############################
 
-run.one.experiment.tau <- function(seed, N, mu0, Sigma, n.sims)
+run.one.experiment.tau <- function(seed,
+                                   N,
+                                   tau.mean, tau.sd,
+                                   mu0, Sigma,
+                                   n.sims)
 {
   # generate treatment effect and arm means
   set.seed(seed)
-  tau <- rnorm(K, mean = 0.5, sd = 0.3)
+  tau <- rnorm(K, mean = tau.mean, sd = tau.sd)
   mu <- c(mu0, mu0 + tau)
 
   # run across all simulations
@@ -297,7 +307,10 @@ seeds <- 1:n.experiments
 sim.output.mu <-
   purrr::map_dfr(
     seeds,
-    ~run.one.experiment.mu(seed = .x, N, mu0, Sigma, n.sims),
+    ~run.one.experiment.mu(seed = .x, N = N,
+                           tau.mean = tau.mean, tau.sd = tau.sd,
+                           mu0 = mu0, Sigma = Sigma,
+                           n.sims = n.sims),
     .id = "expID"
   ) %>%
   mutate(expID = as.integer(expID))
@@ -305,7 +318,10 @@ sim.output.mu <-
 sim.output.tau <-
   purrr::map_dfr(
     seeds,
-    ~run.one.experiment.tau(seed = .x, N, mu0, Sigma, n.sims),
+    ~run.one.experiment.tau(seed = .x, N = N,
+                            tau.mean = tau.mean, tau.sd = tau.sd,
+                            mu0 = mu0, Sigma = Sigma,
+                            n.sims = n.sims),
     .id = "expID"
   ) %>%
   mutate(expID = as.integer(expID))
@@ -387,6 +403,10 @@ compound.mse.tau <- mse.results.tau %>%
 # plots
 ############################
 
+#####
+# Figure 3
+#####
+
 plot.data.mu <- compound.mse.mu %>%
   pivot_wider(names_from = estimator, values_from = compound.mse) %>%
   mutate(dimm.percent.change = 100 * (dimmery - naive)/naive) %>%
@@ -423,8 +443,8 @@ plot.data.tau <- compound.mse.tau %>%
 
 plot.tau <-
   ggplot(plot.data.tau, aes(x = percent.change,
-                              y = expID,
-                              colour = estimator)) +
+                            y = expID,
+                            colour = estimator)) +
   geom_point() +
   geom_vline(xintercept = 0) +
   xlab("Percent Change in Compound MSE") +
@@ -433,4 +453,39 @@ plot.tau <-
   scale_y_continuous(breaks = seq(0, n.sims, 1)) +
   ggtitle("Estimation of Tau")
 
-plot.mu + plot.tau
+plot.mu
+plot.tau
+
+
+
+#####
+# Figure 2
+#####
+
+# experiment summary
+exp.summary <- sim.results.mu %>%
+  mutate(sim.mean = rowMeans(pick(starts_with("Mu")))) %>%
+  dplyr::select(expID, simID, estimator, sim.mean) %>%
+  filter(estimator == "naive") %>%
+  mutate(estimator = recode(estimator, naive = "MuMean"))
+
+sim.results.long <- sim.results.mu %>%
+  pivot_longer(cols = starts_with("Mu")) %>%
+  pivot_wider(names_from = estimator,
+              values_from = value)
+
+plot.data.shrink <- left_join(sim.results.long, exp.summary,
+                              by = c("expID", "simID"))
+
+plot.data.shrink <- plot.data.shrink %>%
+  mutate(rel.effect.naive = abs(naive - sim.mean),
+         rel.effect.dimmery = abs(dimmery - sim.mean))
+
+plot.shrink <-
+  ggplot(plot.data.shrink,
+         aes(x = naive,
+             y = dimmery,
+             colour = expID)) +
+  geom_point() +
+  geom_abline(slope = 1, intercept = 0)
+plot.shrink
