@@ -85,7 +85,7 @@ calc.dimmery.mu.js <- function(Yobs, W)
   # IMPORTANT: THIS IS SQUARED STANDARD ERROR NOT VARIANCE
   sigma2.mu.hat <- purrr::map_dbl(0:K, ~var(Yobs[W == .x]) / sum(W == .x))
 
-  # dimmery JS
+  # dimmery James-Stein estimator
   mbar <- mean(mu.hat)
   s2 <- sum((mu.hat - mbar)^2)
   xi <- purrr::map_dbl(sigma2.mu.hat, ~min(c(.x * (K - 1) / s2, 1)))
@@ -129,7 +129,7 @@ calc.rosenman.tau.js <- function(Yobs, W)
   sigma2.tau.hat <- sigma2.mu.hat[2:(K + 1)] / n.k[2:(K + 1)] +
     sigma2.mu.hat[1] / n.k[1]
 
-  # Rosenman JS
+  # Rosenman James-Stein estimator
   tau.hat.js <- tau.hat.naive *
     (1 -  (K - 2) * sigma2.tau.hat / sum(tau.hat.naive^2))
 
@@ -163,8 +163,10 @@ calc.tau.dm <- function(mu.hat)
 
 run.one.sim.mu <- function(N, mu, Sigma)
 {
+  # generate simulated data
   sim.data <- gen.data(N, mu, Sigma)
 
+  # for convenience
   K <- nrow(Sigma) - 1
   mu.names <- paste0("Mu", 0:K)
 
@@ -192,9 +194,10 @@ run.one.sim.mu <- function(N, mu, Sigma)
 
 run.one.sim.tau <- function(N, mu, Sigma)
 {
-  # generate data
+  # generate simulated data
   sim.data <- gen.data(N, mu, Sigma)
 
+  # for convenience
   K <- nrow(Sigma) - 1
   tau.names <- paste0("Tau", 1:K)
 
@@ -248,13 +251,13 @@ run.one.experiment.mu <- function(seed,
   ) %>%
     mutate(simID = as.integer(simID))
 
+  # add the true DGP values to the results df for later reference
   mu.names <- paste0("Mu", 0:K)
   truth <- tibble(simID = 0, estimator = "truth")
   for (k in 0:K)
   {
     truth <- bind_cols(truth, !!(mu.names[k + 1]) := mu[k + 1])
   }
-
   mu.experiment.results <- mu.experiment.results %>%
     add_row(truth, .before = 1)
 
@@ -286,13 +289,13 @@ run.one.experiment.tau <- function(seed,
   ) %>%
     mutate(simID = as.integer(simID))
 
+  # add the true DGP values to the results df for later reference
   tau.names <- paste0("Tau", 1:K)
   truth <- tibble(simID = 0, estimator = "truth")
   for (k in 1:K)
   {
     truth <- bind_cols(truth, !!(tau.names[k]) := tau[k])
   }
-
   tau.experiment.results <- tau.experiment.results %>%
     add_row(truth, .before = 1)
 
@@ -304,6 +307,8 @@ run.one.experiment.tau <- function(seed,
 ##################################################################
 
 seeds <- 1:n.experiments
+
+# experiments that calculate mu
 sim.output.mu <-
   purrr::map_dfr(
     seeds,
@@ -315,6 +320,7 @@ sim.output.mu <-
   ) %>%
   mutate(expID = as.integer(expID))
 
+# experiments that calculate tau
 sim.output.tau <-
   purrr::map_dfr(
     seeds,
@@ -335,9 +341,11 @@ sim.output.tau <-
 # mu
 #####
 
+# true DGP values
 truth.results.mu <- sim.output.mu %>%
   filter(estimator == "truth")
 
+# simulation results
 sim.results.mu <- sim.output.mu %>%
   filter(estimator != "truth")
 
@@ -345,8 +353,11 @@ sim.results.mu <- sim.output.mu %>%
 se.results.mu <- NULL
 for (e in 1:n.experiments)
 {
+  # filter to this experiment only
   exp.output.mu <- sim.results.mu %>%
     filter(expID == e)
+
+  # (estimated value - true value)^2
   exp.se.results <- map2_dfr(exp.output.mu[, 4:(K + 4)],
                              truth.results.mu[e, 4:(K + 4)],
                              ~(.x - .y)^2)
@@ -354,12 +365,12 @@ for (e in 1:n.experiments)
   se.results.mu <- bind_rows(se.results.mu, exp.se.results)
 }
 
-# mean squared error
+# calculate mean squared error across simulations
 mse.results.mu <- se.results.mu %>%
   group_by(expID, estimator) %>%
   summarise(across(starts_with("Mu"), mean))
 
-# compound mean squared error
+# calculate compound mean squared error across arms
 compound.mse.mu <- mse.results.mu %>%
   mutate(compound.mse = rowSums(across(starts_with("Mu")))) %>%
   dplyr::select(expID, estimator, compound.mse)
@@ -369,9 +380,11 @@ compound.mse.mu <- mse.results.mu %>%
 # tau
 #####
 
+# true DGP values
 truth.results.tau <- sim.output.tau %>%
   filter(estimator == "truth")
 
+# simulation results
 sim.results.tau <- sim.output.tau %>%
   filter(estimator != "truth")
 
@@ -379,8 +392,11 @@ sim.results.tau <- sim.output.tau %>%
 se.results.tau <- NULL
 for (e in 1:n.experiments)
 {
+  # filter to this experiment only
   exp.output.tau <- sim.results.tau %>%
     filter(expID == e)
+
+  # (estimated value - true value)^2
   exp.se.results <- map2_dfr(exp.output.tau[, 4:(K + 3)],
                              truth.results.tau[e, 4:(K + 3)],
                              ~(.x - .y)^2)
@@ -388,12 +404,12 @@ for (e in 1:n.experiments)
   se.results.tau <- bind_rows(se.results.tau, exp.se.results)
 }
 
-# mean squared error
+# calculate mean squared error across simulations
 mse.results.tau <- se.results.tau %>%
   group_by(expID, estimator) %>%
   summarise(across(starts_with("Tau"), mean))
 
-# compound mean squared error
+# calculate compound mean squared error across arms
 compound.mse.tau <- mse.results.tau %>%
   mutate(compound.mse = rowSums(across(starts_with("Tau")))) %>%
   dplyr::select(expID, estimator, compound.mse)
@@ -407,6 +423,7 @@ compound.mse.tau <- mse.results.tau %>%
 # Figure 3
 #####
 
+# wrangle data into plotting format
 plot.data.mu <- compound.mse.mu %>%
   pivot_wider(names_from = estimator, values_from = compound.mse) %>%
   mutate(dimm.percent.change = 100 * (dimmery - naive)/naive) %>%
@@ -417,6 +434,7 @@ plot.data.mu <- compound.mse.mu %>%
                values_to = "percent.change") %>%
   mutate(estimator = recode(estimator, dimm.percent.change = "Dimmery"))
 
+# generate plot
 plot.mu <-
   ggplot(plot.data.mu, aes(x = percent.change,
                              y = expID,
@@ -429,6 +447,7 @@ plot.mu <-
   scale_y_continuous(breaks = seq(0, n.sims, 1)) +
   ggtitle("Estimation of Mu")
 
+# wrangle data into plotting format
 plot.data.tau <- compound.mse.tau %>%
   pivot_wider(names_from = estimator, values_from = compound.mse) %>%
   mutate(dimm.percent.change = 100 * (dimmery - naive)/naive) %>%
@@ -441,6 +460,7 @@ plot.data.tau <- compound.mse.tau %>%
   mutate(estimator = recode(estimator, dimm.percent.change = "Dimmery",
                             rose.percent.change = "Rosenman"))
 
+# generate plot
 plot.tau <-
   ggplot(plot.data.tau, aes(x = percent.change,
                             y = expID,
@@ -457,30 +477,37 @@ plot.mu
 plot.tau
 
 
-
 #####
 # Figure 2
 #####
 
-# experiment summary
-exp.summary <- sim.results.mu %>%
+# calculate the mean mu across arms for each simulation
+# this is to allow calculate the "relative" effect
+# compared to the overall average within each experiment
+# (Fig 2 in Dimmery)
+sim.mean.mu <- sim.results.mu %>%
   mutate(sim.mean = rowMeans(pick(starts_with("Mu")))) %>%
   dplyr::select(expID, simID, estimator, sim.mean) %>%
   filter(estimator == "naive") %>%
-  mutate(estimator = recode(estimator, naive = "MuMean"))
+  dplyr::select(-estimator)
 
+# wrangle simulation results into plotting format
 sim.results.long <- sim.results.mu %>%
   pivot_longer(cols = starts_with("Mu")) %>%
   pivot_wider(names_from = estimator,
               values_from = value)
-
-plot.data.shrink <- left_join(sim.results.long, exp.summary,
+plot.data.shrink <- left_join(sim.results.long, sim.mean.mu,
                               by = c("expID", "simID"))
 
+# compare arm mean relative to the overall average
 plot.data.shrink <- plot.data.shrink %>%
   mutate(rel.effect.naive = abs(naive - sim.mean),
          rel.effect.dimmery = abs(dimmery - sim.mean))
 
+
+# generate plot
+# note: currently plot shows absolute effects,
+# not relative effects like in Fig 2
 plot.shrink <-
   ggplot(plot.data.shrink,
          aes(x = naive,
@@ -489,3 +516,4 @@ plot.shrink <-
   geom_point() +
   geom_abline(slope = 1, intercept = 0)
 plot.shrink
+
