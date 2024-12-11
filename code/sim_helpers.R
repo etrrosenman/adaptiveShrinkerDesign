@@ -131,7 +131,11 @@ calc.rosenman.tau.js <- function(Yobs, W, posPart = TRUE)
 
   # Rosenman James-Stein estimator
   rawShrinkFactor <- (1 -  (K - 2) * sigma2.tau.hat / sum(tau.hat.naive^2))
-  shrinkFactor <- ifelse(posPart, pmax(rawShrinkFactor, 0), rawShrinkFactor)
+  if(posPart) {
+    shrinkFactor <- pmax(rawShrinkFactor, 0)
+  } else {
+    shrinkFactor <- rawShrinkFactor
+  }
   tau.hat.js <- tau.hat.naive * shrinkFactor
 
   return(tau.hat.js)
