@@ -1,8 +1,9 @@
 ############################
 # Generate simulated data
+# static
 ############################
 
-gen.data <- function(N, mu, Sigma)
+gen.data.static <- function(N, mu, Sigma)
 {
   K <- nrow(Sigma) - 1
 
@@ -12,7 +13,7 @@ gen.data <- function(N, mu, Sigma)
   # generate W treatment assignment
   # assume completely randomized experiment
   ind <- NULL
-  for (k in 0:K) { ind <- c(ind, rep(k, n.k)) }
+  for (k in 0:K) { ind <- c(ind, rep(k, N / (K + 1))) }
   W <- sample(ind)
 
   # generate Yobs
@@ -27,6 +28,41 @@ gen.data <- function(N, mu, Sigma)
 
   return(sim.data)
 }
+
+############################
+# Generate simulated data
+# dynamic
+############################
+
+# gen.data.dynamic <- function(N, n.batches, mu, Sigma)
+# {
+#   K <- nrow(Sigma) - 1
+#
+#   # generate true potential outcomes
+#   Y <- mvrnorm(n = N, mu = mu, Sigma = Sigma)
+#
+#   # Thompson sampling
+#   n.per.batch <- N / n.batches
+#
+#   # first batch
+#   # generate W treatment assignment with complete randomization
+#   ind <- NULL
+#   for (k in 0:K) { ind <- c(ind, rep(k, n.per.batch / (K + 1))) }
+#   W <- sample(ind)
+#
+#   # generate Yobs
+#   Yobs <- NULL
+#   for (i in 1:N) { Yobs <- c(Yobs, Y[i, W[i] + 1]) }
+#
+#   # generate output
+#   sim.data <- tibble(
+#     W = W,
+#     Yobs = Yobs
+#   )
+#
+#   return(sim.data)
+# }
+
 
 ############################
 # Calculate Dimmery JS estimator
@@ -117,13 +153,14 @@ calc.tau.dm <- function(mu.hat)
 
 ############################
 # Run one simulation
+# static experiment
 # calculate each treatment effect tau
 ############################
 
-run.one.sim.tau <- function(N, mu, Sigma)
+run.one.sim.static.tau <- function(N, mu, Sigma)
 {
   # generate simulated data
-  sim.data <- gen.data(N, mu, Sigma)
+  sim.data <- gen.data.static(N, mu, Sigma)
 
   # for convenience
   K <- nrow(Sigma) - 1
@@ -156,12 +193,53 @@ run.one.sim.tau <- function(N, mu, Sigma)
 
 
 ############################
-# Run one experiment
+# Run one simulation
+# dynamic experiment
+# calculate each treatment effect tau
+############################
+
+run.one.sim.dynamic.tau <- function(N, mu, Sigma)
+{
+  # generate simulated data
+  sim.data <- gen.data.dynamic(N, mu, Sigma)
+
+  # for convenience
+  K <- nrow(Sigma) - 1
+  tau.names <- paste0("Tau", 1:K)
+
+  # calculate naive tau
+  mu.hat.naive   <- calc.naive.mu(Yobs = sim.data$Yobs, W = sim.data$W)
+  tau.hat.naive <- calc.tau.dm(mu.hat.naive)
+  names(tau.hat.naive) <- tau.names
+
+  # calculate Dimmery tau
+  mu.hat.dimm.js <- calc.dimmery.mu.js(Yobs = sim.data$Yobs, W = sim.data$W)
+  tau.hat.dimm.js <- calc.tau.dm(mu.hat.dimm.js)
+  names(tau.hat.dimm.js) <- tau.names
+
+  # calculate Rosenman tau
+  tau.hat.rosenman.js <- calc.rosenman.tau.js(Yobs = sim.data$Yobs,
+                                              W = sim.data$W)
+  names(tau.hat.rosenman.js) <- tau.names
+
+  # collect results
+  tau.results <- bind_rows(tau.hat.naive,
+                           tau.hat.dimm.js,
+                           tau.hat.rosenman.js) %>%
+    add_column(.before = "Tau1",
+               estimator = c("naive", "dimmery", "rosenman"))
+
+  return(tau.results)
+}
+
+
+############################
+# Run one static experiment
 # calculate each treatment effect tau
 # within an experiment, tau is fixed
 ############################
 
-run.one.experiment.tau <- function(seed,
+run.one.experiment.static.tau <- function(seed,
                                    N,
                                    tau.mean, tau.sd,
                                    mu0, Sigma,
@@ -175,7 +253,46 @@ run.one.experiment.tau <- function(seed,
   # run across all simulations
   tau.experiment.results <- purrr::map_dfr(
     1:n.sims,
-    ~run.one.sim.tau(N, mu, Sigma),
+    ~run.one.sim.static.tau(N, mu, Sigma),
+    .id = "simID"
+  ) %>%
+    mutate(simID = as.integer(simID))
+
+  # add the true DGP values to the results df for later reference
+  tau.names <- paste0("Tau", 1:K)
+  truth <- tibble(simID = 0, estimator = "truth")
+  for (k in 1:K)
+  {
+    truth <- bind_cols(truth, !!(tau.names[k]) := tau[k])
+  }
+  tau.experiment.results <- tau.experiment.results %>%
+    add_row(truth, .before = 1)
+
+  return(tau.experiment.results)
+}
+
+
+############################
+# Run one dynamic experiment
+# calculate each treatment effect tau
+# within an experiment, tau is fixed
+############################
+
+run.one.experiment.dynamic.tau <- function(seed,
+                                          N,
+                                          tau.mean, tau.sd,
+                                          mu0, Sigma,
+                                          n.sims)
+{
+  # generate treatment effect and arm means
+  set.seed(seed)
+  tau <- rnorm(K, mean = tau.mean, sd = tau.sd)
+  mu <- c(mu0, mu0 + tau)
+
+  # run across all simulations
+  tau.experiment.results <- purrr::map_dfr(
+    1:n.sims,
+    ~run.one.sim.static.tau(N, mu, Sigma),
     .id = "simID"
   ) %>%
     mutate(simID = as.integer(simID))
@@ -336,7 +453,7 @@ gen.fig2 <- function(sim.output.tau)
 # run.one.sim.mu <- function(N, mu, Sigma)
 # {
 #   # generate simulated data
-#   sim.data <- gen.data(N, mu, Sigma)
+#   sim.data <- gen.data.static(N, mu, Sigma)
 #
 #   # for convenience
 #   K <- nrow(Sigma) - 1

@@ -1,6 +1,7 @@
 ##################################################################
 # Simulations
 # framework of Dimmery et. al. 2019
+# Dynamic/adaptive/sequential experiment
 # Dec 2024
 ##################################################################
 
@@ -10,7 +11,7 @@ library(patchwork)
 library(purrr)
 library(tidyverse)
 
-source(here::here("code", "simulation_dimmery_helpers.R"))
+source(here::here("code", "sim_helpers.R"))
 
 ############################
 # Setup
@@ -23,13 +24,17 @@ n.experiments <- 10
 n.sims <- 10
 
 # number of active treatments
-K <- 99
+K <- 29
 # total treatments = K + 1
 
 # number of units in each arm
 n.k <- 10
+
+# how many batches?
+n.batches <- 2
+
 # number of units in each simulation
-N <- n.k * (K + 1)
+N <- n.k * (K + 1) * n.batches
 
 # mean of control group
 mu0 <- 2
@@ -38,9 +43,7 @@ tau.mean <- 0.5
 tau.sd <- 0.1
 
 # covariance of Y
-Sigma <- diag(rep(100, K + 1))
-# heteroskedastic!
-# Sigma <- diag(c(rep(1, 10), rep(5, 10), rep(10, 10)))
+Sigma <- diag(rep(1, K + 1))
 
 
 ############################
@@ -49,25 +52,28 @@ Sigma <- diag(rep(100, K + 1))
 
 seeds <- 1:n.experiments
 
-sim.output.tau <-
+sim.output <-
   purrr::map_dfr(
     seeds,
-    ~run.one.experiment.tau(seed = .x, N = N,
-                            tau.mean = tau.mean, tau.sd = tau.sd,
-                            mu0 = mu0, Sigma = Sigma,
-                            n.sims = n.sims),
+    ~run.one.dynamic.experiment.tau(
+      seed = .x,
+      N = N,
+      tau.mean = tau.mean, tau.sd = tau.sd,
+      mu0 = mu0, Sigma = Sigma,
+      n.sims = n.sims
+    ),
     .id = "expID"
   ) %>%
   mutate(expID = as.integer(expID))
 
-compound.mse.tau <- summarise.output.tau(sim.output.tau)
+compound.mse.tau <- summarise.output.tau(sim.output)
 
 ############################
 # plots
 ############################
 
-tau.fig3 <- gen.fig3(compound.mse.tau)
+tau.fig3 <- gen.fig3(compound.mse)
 print(tau.fig3)
 
-tau.fig2 <- gen.fig2(sim.output.tau)
+tau.fig2 <- gen.fig2(sim.output)
 print(tau.fig2)
