@@ -116,7 +116,7 @@ calc.dimmery.mu.js <- function(Yobs, W)
 # Calculate Rosenman JS estimator
 ############################
 
-calc.rosenman.tau.js <- function(Yobs, W)
+calc.rosenman.tau.js <- function(Yobs, W, posPart = TRUE)
 {
   # naive estimator
   K <- length(table(W)) - 1
@@ -130,8 +130,9 @@ calc.rosenman.tau.js <- function(Yobs, W)
     sigma2.mu.hat[1] / n.k[1]
 
   # Rosenman James-Stein estimator
-  tau.hat.js <- tau.hat.naive *
-    (1 -  (K - 2) * sigma2.tau.hat / sum(tau.hat.naive^2))
+  rawShrinkFactor <- (1 -  (K - 2) * sigma2.tau.hat / sum(tau.hat.naive^2))
+  shrinkFactor <- ifelse(posPart, max(rawShrinkFactor, 0), rawShrinkFactor)
+  tau.hat.js <- tau.hat.naive * shrinkFactor
 
   return(tau.hat.js)
 }
