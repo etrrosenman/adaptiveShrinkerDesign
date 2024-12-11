@@ -86,26 +86,31 @@ calc.dimmery.mu.js <- function(Yobs, W)
   xi <- purrr::map_dbl(sigma2.mu.hat, ~min(c(.x * (K - 1) / s2, 1)))
   mu.hat.js <- purrr::map2_dbl(xi, mu.hat, ~mbar + (1 - .x) * (.y - mbar))
 
-  # variance estimator
-  # curently not used
-  # calc.var.mu.k.js <- function(mu.hat.js, sigma2.mu.hat, xi, K, mbar, s2)
-  # {
-  #   var.est <- (1 - xi) * sigma2.mu.hat +
-  #     xi * s2 / K +
-  #     2 * xi^2 * (mu.hat.js - mbar)^2 / (K - 3)
-  #   return(var.est)
-  # }
-  # var.mu.hat.js <- purrr::pmap_dbl(
-  #   list(mu.hat.js, sigma2.mu.hat, xi),
-  #   ~calc.var.mu.k.js(mu.hat.js = ..1,
-  #                     sigma2.mu.hat = ..2,
-  #                     xi = ..3,
-  #                     K = K, mbar = mbar, s2 = s2))
-  #
-  # results <- rbind(mu.hat.js, var.mu.hat.js)
-
   return(mu.hat.js)
 }
+
+# calculate the variance estimator for Dimmery
+# not currently in use
+# calc.dimmery.var <- function(Yobs, W)
+# {
+#   # variance estimator
+#   # curently not used
+#   # calc.var.mu.k.js <- function(mu.hat.js, sigma2.mu.hat, xi, K, mbar, s2)
+#   # {
+#   #   var.est <- (1 - xi) * sigma2.mu.hat +
+#   #     xi * s2 / K +
+#   #     2 * xi^2 * (mu.hat.js - mbar)^2 / (K - 3)
+#   #   return(var.est)
+#   # }
+#   # var.mu.hat.js <- purrr::pmap_dbl(
+#   #   list(mu.hat.js, sigma2.mu.hat, xi),
+#   #   ~calc.var.mu.k.js(mu.hat.js = ..1,
+#   #                     sigma2.mu.hat = ..2,
+#   #                     xi = ..3,
+#   #                     K = K, mbar = mbar, s2 = s2))
+#   #
+#   # results <- rbind(mu.hat.js, var.mu.hat.js)
+# }
 
 ############################
 # Calculate Rosenman JS estimator
@@ -355,6 +360,7 @@ summarise.output.tau <- function(sim.output.tau)
 
 ############################
 # generate plot: figure 3
+# change in compound
 ############################
 
 gen.fig3 <- function(compound.mse.tau)
@@ -418,24 +424,31 @@ gen.fig2 <- function(sim.output.tau)
                                 by = c("expID", "simID"))
 
   # compare arm mean relative to the overall average
+  # currently not being used!
   plot.data.shrink <- plot.data.shrink %>%
     mutate(rel.effect.naive = abs(naive - sim.mean),
-           rel.effect.dimmery = abs(dimmery - sim.mean))
+           rel.effect.dimmery = abs(dimmery - sim.mean),
+           rel.effect.rosenman = abs(rosenman - sim.mean))
 
 
   # generate plot
   # note: currently plot shows absolute effects,
   # not relative effects like in Fig 2
-  plot.shrink <-
+  plot.shrink.dimmery <-
     ggplot(plot.data.shrink,
            aes(x = naive,
-               y = dimmery,
-               colour = expID)) +
-    geom_point() +
-    geom_abline(slope = 1, intercept = 0) +
-    theme(legend.position = "none")
+               y = dimmery)) +
+    geom_point(colour = "blue") +
+    geom_abline(slope = 1, intercept = 0)
 
-  return(plot.shrink)
+  plot.shrink.rosenman <-
+    ggplot(plot.data.shrink,
+           aes(x = naive,
+               y = rosenman)) +
+    geom_point(colour = "darkgreen") +
+    geom_abline(slope = 1, intercept = 0)
+
+  return(list(plot.shrink.dimmery, plot.shrink.rosenman))
 }
 
 ##################################################################

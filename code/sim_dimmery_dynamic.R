@@ -76,4 +76,4 @@ tau.fig3 <- gen.fig3(compound.mse)
 print(tau.fig3)
 
 tau.fig2 <- gen.fig2(sim.output)
-print(tau.fig2)
+tau.fig2[[1]] + tau.fig2[[2]]
