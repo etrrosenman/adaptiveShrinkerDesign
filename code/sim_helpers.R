@@ -131,7 +131,7 @@ calc.rosenman.tau.js <- function(Yobs, W, posPart = TRUE)
 
   # Rosenman James-Stein estimator
   rawShrinkFactor <- (1 -  (K - 2) * sigma2.tau.hat / sum(tau.hat.naive^2))
-  if(posPart) {
+  if (posPart) {
     shrinkFactor <- pmax(rawShrinkFactor, 0)
   } else {
     shrinkFactor <- rawShrinkFactor
@@ -249,15 +249,16 @@ run.one.sim.dynamic.tau <- function(N, mu, Sigma)
 # within an experiment, tau is fixed
 ############################
 
-run.one.experiment.static.tau <- function(seed,
-                                   N,
-                                   tau.mean, tau.sd,
-                                   mu0, Sigma,
-                                   n.sims)
+# option 1: provide tau yourself
+# option 2: provide tau mean and sd and it will generated as Normal
+
+run.one.experiment.static.tau <- function(
+    seed,
+    N,
+    tau, Sigma, mu0,
+    n.sims
+  )
 {
-  # generate treatment effect and arm means
-  set.seed(seed)
-  tau <- rnorm(K, mean = tau.mean, sd = tau.sd)
   mu <- c(mu0, mu0 + tau)
 
   # run across all simulations
@@ -288,13 +289,14 @@ run.one.experiment.static.tau <- function(seed,
 # within an experiment, tau is fixed
 ############################
 
+
 run.one.experiment.dynamic.tau <- function(seed,
                                           N,
-                                          tau.mean, tau.sd,
+                                          tau = NULL,
+                                          tau.mean = NULL, tau.sd = NULL,
                                           mu0, Sigma,
                                           n.sims)
 {
-  # generate treatment effect and arm means
   set.seed(seed)
   tau <- rnorm(K, mean = tau.mean, sd = tau.sd)
   mu <- c(mu0, mu0 + tau)
@@ -334,18 +336,24 @@ summarise.output.tau <- function(sim.output.tau)
   sim.results.tau <- sim.output.tau %>%
     filter(estimator != "truth")
 
+  expIDs <- unique(sim.results.tau$expID)
+
   # calculate squared error (se)
   se.results.tau <- NULL
-  for (e in 1:n.experiments)
+  for (e in expIDs)
   {
     # filter to this experiment only
     exp.output.tau <- sim.results.tau %>%
       filter(expID == e)
+    exp.output.truth <- truth.results.tau %>%
+      filter(expID == e)
 
     # (estimated value - true value)^2
-    exp.se.results <- map2_dfr(exp.output.tau[, 4:(K + 3)],
-                               truth.results.tau[e, 4:(K + 3)],
-                               ~(.x - .y)^2)
+    exp.se.results <- map2_dfr(
+      exp.output.tau[, 4:(K + 3)],
+      exp.output.truth[, 4:(K + 3)],
+      ~(.x - .y)^2
+    )
     exp.se.results <- bind_cols(exp.output.tau[,1:3], exp.se.results)
     se.results.tau <- bind_rows(se.results.tau, exp.se.results)
   }
@@ -365,7 +373,7 @@ summarise.output.tau <- function(sim.output.tau)
 
 ############################
 # generate plot: figure 3
-# change in compound
+# change in compound MSE between naive and shrinkage estimator
 ############################
 
 gen.fig3 <- function(compound.mse.tau)
@@ -393,7 +401,7 @@ gen.fig3 <- function(compound.mse.tau)
     xlab("Percent Change in Compound MSE") +
     ylab("Experiment") +
     theme_minimal() +
-    scale_y_continuous(breaks = seq(0, n.sims, 1)) +
+    # scale_y_continuous(breaks = seq(0, n.sims, 1)) +
     ggtitle("Estimation of Tau")
 
   return(plot.tau)
@@ -401,12 +409,12 @@ gen.fig3 <- function(compound.mse.tau)
 
 ############################
 # generate plot: figure 2
+# comparison of naive and shrinkage estimators for each arm
 ############################
 
 gen.fig2 <- function(sim.output.tau)
 {
-
-  # simulation results
+  # simulation results without the true values
   sim.results.tau <- sim.output.tau %>%
     filter(estimator != "truth")
 
@@ -456,11 +464,11 @@ gen.fig2 <- function(sim.output.tau)
   return(list(plot.shrink.dimmery, plot.shrink.rosenman))
 }
 
-##################################################################
+################################################################################
 # Code for calculating mu instead of tau
 # arm means instead of treatment effects
 # not currently in use
-##################################################################
+################################################################################
 
 
 ############################
