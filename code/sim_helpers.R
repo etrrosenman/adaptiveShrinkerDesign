@@ -1,3 +1,38 @@
+###########################
+# generate list of fixed Sigma matrices
+# covariance of Y
+###########################
+
+gen.Sigma.list.fixed <- function(n.experiments, K, sigma)
+{
+  Sigma <- diag(rep(sigma, K + 1))
+  Sigma.list <- list()
+  for (e in 1:n.experiments) { Sigma.list[[e]] <- Sigma }
+  return(Sigma.list)
+}
+
+###########################
+# generate list of random tau vectors
+###########################
+
+gen.tau.list.random <- function(n.experiments, tau.mean, tau.sd)
+{
+  seeds <- 1:n.experiments
+
+  # generate tau
+  gen.tau <- function(seed, tau.mean, tau.sd)
+  {
+    set.seed(seed)
+    tau <- rnorm(K, mean = tau.mean, sd = tau.sd)
+    return(tau)
+  }
+  tau.list <- purrr::map(
+    seeds, ~gen.tau(seed = .x, tau.mean = tau.mean, tau.sd = tau.sd)
+  )
+
+  return(tau.list)
+}
+
 ############################
 # Generate simulated data
 # static
@@ -20,7 +55,7 @@ gen.data.static <- function(N, mu, Sigma)
   Yobs <- NULL
   for (i in 1:N) { Yobs <- c(Yobs, Y[i, W[i] + 1]) }
 
-  # generate output
+  # save data
   sim.data <- tibble(
     W = W,
     Yobs = Yobs
@@ -31,44 +66,78 @@ gen.data.static <- function(N, mu, Sigma)
 
 ############################
 # Generate simulated data
-# dynamic
+# BANA: batch adaptive Neyman allocation
+# Blackwell 2022
 ############################
 
-# gen.data.dynamic <- function(N, n.batches, mu, Sigma)
-# {
-#   K <- nrow(Sigma) - 1
-#
-#   # generate true potential outcomes
-#   Y <- mvrnorm(n = N, mu = mu, Sigma = Sigma)
-#
-#   # Thompson sampling
-#   n.per.batch <- N / n.batches
-#
-#   # first batch
-#   # generate W treatment assignment with complete randomization
-#   ind <- NULL
-#   for (k in 0:K) { ind <- c(ind, rep(k, n.per.batch / (K + 1))) }
-#   W <- sample(ind)
-#
-#   # generate Yobs
-#   Yobs <- NULL
-#   for (i in 1:N) { Yobs <- c(Yobs, Y[i, W[i] + 1]) }
-#
-#   # generate output
-#   sim.data <- tibble(
-#     W = W,
-#     Yobs = Yobs
-#   )
-#
-#   return(sim.data)
-# }
+gen.data.bana <- function(N, mu, Sigma)
+{
+  K <- nrow(Sigma) - 1
 
+  # generate true potential outcomes
+  Y <- mvrnorm(n = N, mu = mu, Sigma = Sigma)
+
+  # two batches for BANA
+  N1 <- N / 2
+  N2 <- N / 2
+
+  #######
+  # first batch: b1
+  #######
+
+  # generate W treatment assignment with complete randomization
+  ind <- NULL
+  for (k in 0:K) { ind <- c(ind, rep(k, N1 / (K + 1))) }
+  W.b1 <- sample(ind)
+
+  # generate Yobs
+  Yobs.b1 <- NULL
+  for (i in 1:N1) { Yobs.b1 <- c(Yobs.b1, Y[i, W.b1[i] + 1]) }
+
+  #######
+  # second batch: b2
+  #######
+
+  # calculate variances from first batch
+  s2 <- purrr::map_dbl(0:K, ~var(Yobs.b1[W.b1 == .x]))
+  # calculate treatment probabilities
+  pi <- purrr::map_dbl(s2, ~sqrt(.x)/sum(sqrt(s2)))
+
+  # generate W treatment assignment with complete randomization
+
+  # number per treatment arm: take probability * total number per batch
+  # and just round...see if it works
+  n.per.k <- round(pi * N1)
+  if (sum(n.per.k) != N1)
+  {
+    # if simple rounding doesn't work, adjust the total count
+    # using the last arm
+    n.per.k[K + 1] <- N1 - sum(n.per.k[1:K])
+  }
+
+  # complete randomization
+  ind <- NULL
+  for (k in 0:K) { ind <- c(ind, rep(k, n.per.k[k + 1])) }
+  W.b2 <- sample(ind)
+
+  # generate Yobs
+  Yobs.b2 <- NULL
+  for (i in 1:N2) { Yobs.b2 <- c(Yobs.b2, Y[i, W.b2[i] + 1]) }
+
+  # save final data
+  sim.data <- tibble(
+    W = c(W.b1, W.b2),
+    Yobs = c(Yobs.b1, Yobs.b2)
+  )
+
+  return(sim.data)
+}
 
 ############################
-# Calculate Dimmery JS estimator
+# Estimate Dimmery JS estimator
 ############################
 
-calc.dimmery.mu.js <- function(Yobs, W)
+est.mu.dimmery.js <- function(Yobs, W)
 {
   # Yobs = sim.data$Yobs; W = sim.data$W
 
@@ -113,10 +182,10 @@ calc.dimmery.mu.js <- function(Yobs, W)
 # }
 
 ############################
-# Calculate Rosenman JS estimator
+# Estimate Rosenman JS estimator
 ############################
 
-calc.rosenman.tau.js <- function(Yobs, W, posPart = TRUE)
+est.tau.rosenman.js <- function(Yobs, W, posPart = TRUE)
 {
   # naive estimator
   K <- length(table(W)) - 1
@@ -142,11 +211,11 @@ calc.rosenman.tau.js <- function(Yobs, W, posPart = TRUE)
 }
 
 ############################
-# Calculate naive estimators
+# Estimate naive estimators
 ############################
 
 # calculate mean of each arm
-calc.naive.mu <- function(Yobs, W)
+est.mu.naive <- function(Yobs, W)
 {
   K <- length(table(W)) - 1
   mu.hat <- purrr::map_dbl(0:K, ~mean(Yobs[W == .x]))
@@ -154,10 +223,33 @@ calc.naive.mu <- function(Yobs, W)
 }
 
 # calculate tau using difference in means
-calc.tau.dm <- function(mu.hat)
+est.tau.dm <- function(mu.hat)
 {
   # difference in means for treatment effects
   tau.hat <- purrr::map_dbl(mu.hat[2:length(mu.hat)], ~.x - mu.hat[1])
+  return(tau.hat)
+}
+
+############################
+# Estimate sequential estimators
+############################
+
+# calculate mean of each arm
+est.tau.bana <- function(Yobs, W)
+{
+  N <- length(Yobs)
+  N1 <- N / 2
+  N2 <- N / 2
+
+  mu.hat.naive.b1  <- est.mu.naive(Yobs[1:N1],
+                                   W[1:N1])
+  tau.hat.b1       <- est.tau.dm(mu.hat.naive.b1)
+  mu.hat.naive.b2  <- est.mu.naive(Yobs[(N1 + 1):(N1 + N2)],
+                                   W[(N1 + 1):(N1 + N2)])
+  tau.hat.b2       <- est.tau.dm(mu.hat.naive.b2)
+
+  tau.hat <- (N1 / (N1 + N2)) * tau.hat.b1 + (N2 / (N1 + N2)) * tau.hat.b2
+
   return(tau.hat)
 }
 
@@ -167,7 +259,7 @@ calc.tau.dm <- function(mu.hat)
 # calculate each treatment effect tau
 ############################
 
-run.one.sim.static.tau <- function(N, mu, Sigma)
+run.one.sim.tau.static <- function(N, mu, Sigma)
 {
   # generate simulated data
   sim.data <- gen.data.static(N, mu, Sigma)
@@ -177,17 +269,17 @@ run.one.sim.static.tau <- function(N, mu, Sigma)
   tau.names <- paste0("Tau", 1:K)
 
   # calculate naive tau
-  mu.hat.naive   <- calc.naive.mu(Yobs = sim.data$Yobs, W = sim.data$W)
-  tau.hat.naive <- calc.tau.dm(mu.hat.naive)
+  mu.hat.naive  <- est.mu.naive(Yobs = sim.data$Yobs, W = sim.data$W)
+  tau.hat.naive <- est.tau.dm(mu.hat.naive)
   names(tau.hat.naive) <- tau.names
 
   # calculate Dimmery tau
-  mu.hat.dimm.js <- calc.dimmery.mu.js(Yobs = sim.data$Yobs, W = sim.data$W)
-  tau.hat.dimm.js <- calc.tau.dm(mu.hat.dimm.js)
+  mu.hat.dimm.js <- est.mu.dimmery.js(Yobs = sim.data$Yobs, W = sim.data$W)
+  tau.hat.dimm.js <- est.tau.dm(mu.hat.dimm.js)
   names(tau.hat.dimm.js) <- tau.names
 
   # calculate Rosenman tau
-  tau.hat.rosenman.js <- calc.rosenman.tau.js(Yobs = sim.data$Yobs,
+  tau.hat.rosenman.js <- est.tau.rosenman.js(Yobs = sim.data$Yobs,
                                               W = sim.data$W)
   names(tau.hat.rosenman.js) <- tau.names
 
@@ -208,36 +300,31 @@ run.one.sim.static.tau <- function(N, mu, Sigma)
 # calculate each treatment effect tau
 ############################
 
-run.one.sim.dynamic.tau <- function(N, mu, Sigma)
+run.one.sim.tau.sequential <- function(N, mu, Sigma)
 {
   # generate simulated data
-  sim.data <- gen.data.dynamic(N, mu, Sigma)
+  sim.data <- gen.data.bana(N, mu, Sigma)
 
   # for convenience
   K <- nrow(Sigma) - 1
   tau.names <- paste0("Tau", 1:K)
 
-  # calculate naive tau
-  mu.hat.naive   <- calc.naive.mu(Yobs = sim.data$Yobs, W = sim.data$W)
-  tau.hat.naive <- calc.tau.dm(mu.hat.naive)
+  # estimate naive tau
+  mu.hat.naive   <- est.mu.naive(Yobs = sim.data$Yobs,
+                                 W = sim.data$W)
+  tau.hat.naive <- est.tau.dm(mu.hat.naive)
   names(tau.hat.naive) <- tau.names
 
-  # calculate Dimmery tau
-  mu.hat.dimm.js <- calc.dimmery.mu.js(Yobs = sim.data$Yobs, W = sim.data$W)
-  tau.hat.dimm.js <- calc.tau.dm(mu.hat.dimm.js)
-  names(tau.hat.dimm.js) <- tau.names
-
-  # calculate Rosenman tau
-  tau.hat.rosenman.js <- calc.rosenman.tau.js(Yobs = sim.data$Yobs,
-                                              W = sim.data$W)
-  names(tau.hat.rosenman.js) <- tau.names
+  # estimate BANA tau
+  tau.hat.bana <- est.tau.bana(Yobs = sim.data$Yobs,
+                               W = sim.data$W)
+  names(tau.hat.bana) <- tau.names
 
   # collect results
   tau.results <- bind_rows(tau.hat.naive,
-                           tau.hat.dimm.js,
-                           tau.hat.rosenman.js) %>%
+                           tau.hat.bana) %>%
     add_column(.before = "Tau1",
-               estimator = c("naive", "dimmery", "rosenman"))
+               estimator = c("naive", "bana"))
 
   return(tau.results)
 }
@@ -248,9 +335,6 @@ run.one.sim.dynamic.tau <- function(N, mu, Sigma)
 # calculate each treatment effect tau
 # within an experiment, tau is fixed
 ############################
-
-# option 1: provide tau yourself
-# option 2: provide tau mean and sd and it will generated as Normal
 
 run.one.experiment.static.tau <- function(
     seed,
@@ -264,7 +348,7 @@ run.one.experiment.static.tau <- function(
   # run across all simulations
   tau.experiment.results <- purrr::map_dfr(
     1:n.sims,
-    ~run.one.sim.static.tau(N, mu, Sigma),
+    ~run.one.sim.tau.static(N, mu, Sigma),
     .id = "simID"
   ) %>%
     mutate(simID = as.integer(simID))
@@ -290,21 +374,19 @@ run.one.experiment.static.tau <- function(
 ############################
 
 
-run.one.experiment.dynamic.tau <- function(seed,
-                                          N,
-                                          tau = NULL,
-                                          tau.mean = NULL, tau.sd = NULL,
-                                          mu0, Sigma,
-                                          n.sims)
+run.one.experiment.sequential.tau <- function(
+    seed,
+    N,
+    tau, Sigma, mu0,
+    n.sims
+)
 {
-  set.seed(seed)
-  tau <- rnorm(K, mean = tau.mean, sd = tau.sd)
   mu <- c(mu0, mu0 + tau)
 
   # run across all simulations
   tau.experiment.results <- purrr::map_dfr(
     1:n.sims,
-    ~run.one.sim.static.tau(N, mu, Sigma),
+    ~run.one.sim.tau.sequential(N, mu, Sigma),
     .id = "simID"
   ) %>%
     mutate(simID = as.integer(simID))

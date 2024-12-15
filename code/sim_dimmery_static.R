@@ -38,29 +38,17 @@ mu0 <- 0
 # generate list of random tau vectors
 # provide list of Sigma matrices
 ###########################
-
-# number of "experiments" (treatment effect fixed within an experiment)
+# # number of "experiments" (treatment effect fixed within an experiment)
 # n.experiments <- 10
-# seeds <- 1:n.experiments
 # # treatment effect mean and standard deviation
 # tau.mean <- 0
 # tau.sd <- 0.1
-# # generate tau
-# gen.tau <- function(seed, tau.mean, tau.sd)
-# {
-#   set.seed(seed)
-#   tau <- rnorm(K, mean = tau.mean, sd = tau.sd)
-#   return(tau)
-# }
-# tau.list <- purrr::map(
-#   seeds, ~gen.tau(seed = .x, tau.mean = tau.mean, tau.sd = tau.sd)
-# )
-#
-# # generate list of fixed Sigma matrices
-# # covariance of Y
-# Sigma <- diag(rep(1, K + 1))
-# Sigma.list <- list()
-# for (e in 1:n.experiments) { Sigma.list[[e]] <- Sigma }
+# tau.list <- gen.tau.list.random(n.experiments = n.experiments,
+#                                 tau.mean = tau.mean, tau.sd = tau.sd)
+# sigma <- 1
+# Sigma.list <- gen.Sigma.list.fixed(n.experiments = n.experiments,
+#                                    K = K, sigma = sigma)
+
 
 ###########################
 # Option 2:
