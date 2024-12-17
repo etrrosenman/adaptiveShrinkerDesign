@@ -9,6 +9,7 @@ library(here)
 library(MASS)
 library(patchwork)
 library(purrr)
+library(simhelpers)
 library(tidyverse)
 
 source(here::here("code", "sim_helpers.R"))
@@ -94,15 +95,25 @@ Sigma.list <- list(
   case4 = diag(c(0.1, rep(1, K)))
 )
 
+#####
+# for debugging
+# Sigma <- Sigma.list[[1]]; tau <- tau.list[[1]]
+
+
 ############################
 # run all experiments
 ############################
+
+# pick the type of simulation
+run.one.sim.tau <- simhelpers::bundle_sim(
+  gen.data.bana, analyze.data.tau.bana
+)
 
 sim.output <-
   purrr::map2_dfr(
     tau.list,
     Sigma.list,
-    ~run.one.experiment.static.tau(
+    ~run.one.experiment.tau(
       N = N,
       tau = .x,
       Sigma = .y,
@@ -118,8 +129,8 @@ compound.mse <- summarise.output.tau(sim.output)
 # plots
 ############################
 
-tau.fig3 <- gen.fig3(compound.mse)
-print(tau.fig3)
+# tau.fig3 <- gen.fig3(compound.mse)
+# print(tau.fig3)
 
 # tau.fig2 <- gen.fig2(sim.output)
 # tau.fig2[[1]] + tau.fig2[[2]]
