@@ -462,24 +462,25 @@ summarise.output.tau <- function(sim.output.tau)
 }
 
 ############################
-# generate plot: figure 3
-# change in compound MSE between naive and shrinkage estimator
+# plot
+# percent change in compound MSE between naive and shrinkage estimator
+# figure 3 in Dimmery et. al.
 ############################
 
-gen.fig3 <- function(compound.mse.tau)
+gen.plot.compound.mse <- function(compound.mse.tau)
 {
-  # wrangle data into plotting format
+
   plot.data.tau <- compound.mse.tau %>%
     pivot_wider(names_from = estimator, values_from = compound.mse) %>%
-    mutate(dimm.percent.change = 100 * (dimmery - naive)/naive) %>%
-    mutate(rose.percent.change = 100 * (rosenman - naive)/naive) %>%
+    ungroup() %>%
+    mutate(across(!c(expID, naive),
+                  ~ 100 * (.x - naive)/naive)) %>%
     arrange(expID) %>%
-    dplyr::select(expID, dimm.percent.change, rose.percent.change) %>%
-    pivot_longer(cols = c(dimm.percent.change, rose.percent.change),
+    dplyr::select(!naive) %>%
+    pivot_longer(cols = !expID,
                  names_to = "estimator",
-                 values_to = "percent.change") %>%
-    mutate(estimator = recode(estimator, dimm.percent.change = "Dimmery",
-                              rose.percent.change = "Rosenman"))
+                 values_to = "percent.change")
+
 
   # generate plot
   plot.tau <-
@@ -498,11 +499,12 @@ gen.fig3 <- function(compound.mse.tau)
 }
 
 ############################
-# generate plot: figure 2
+# plot
 # comparison of naive and shrinkage estimators for each arm
+# figure 2 in Dimmery et. al.
 ############################
 
-gen.fig2 <- function(sim.output.tau)
+gen.plot.shrinkage <- function(sim.output.tau)
 {
   # simulation results without the true values
   sim.results.tau <- sim.output.tau %>%

@@ -1,7 +1,6 @@
 ##################################################################
 # Simulations
-# framework of Dimmery et. al. 2019
-# Static experiment (non-sequential)
+#
 # Dec 2024
 ##################################################################
 
@@ -13,6 +12,11 @@ library(simhelpers)
 library(tidyverse)
 
 source(here::here("code", "sim_helpers.R"))
+
+# TODO
+# 1. standard evaluations for any estimator + graphs
+# 2. BANA estimator
+# 3. Rosenman sequential procedure
 
 ##################################################
 # Setup
@@ -129,8 +133,8 @@ compound.mse <- summarise.output.tau(sim.output)
 # plots
 ############################
 
-# tau.fig3 <- gen.fig3(compound.mse)
-# print(tau.fig3)
+plot.compound.mse <- gen.plot.compound.mse(compound.mse.tau)
+print(plot.compound.mse)
 
 # tau.fig2 <- gen.fig2(sim.output)
 # tau.fig2[[1]] + tau.fig2[[2]]
