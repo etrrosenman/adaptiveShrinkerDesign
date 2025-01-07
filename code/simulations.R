@@ -108,33 +108,55 @@ Sigma.list <- list(
 # run all experiments
 ############################
 
-# pick the type of simulation
+# pick the experimental design
+# BANA
 run.one.sim.tau <- simhelpers::bundle_sim(
-  gen.data.bana, analyze.data.tau.bana
+  gen.data.bana, analyze.data.tau
 )
+# pick the estimators
+estimators <- c("bana", "dimmery", "rosenman")
 
-sim.output <-
-  purrr::map2_dfr(
-    tau.list,
-    Sigma.list,
+# run the experiment
+sim.output.bana <- purrr::map2_dfr(
+    tau.list, Sigma.list,
     ~run.one.experiment.tau(
-      N = N,
-      tau = .x,
-      Sigma = .y,
-      mu0 = mu0,
-      n.sims = n.sims
-    ),
+      N = N, tau = .x, Sigma = .y, mu0 = mu0,
+      n.sims = n.sims, estimators = estimators),
     .id = "expID"
   )
+compound.mse.bana <- summarise.output.tau(sim.output.bana,
+                                          exp.design = "bana")
 
-compound.mse <- summarise.output.tau(sim.output)
+# pick the experimental design
+# complete randomization
+run.one.sim.tau <- simhelpers::bundle_sim(
+  gen.data.cr, analyze.data.tau
+)
+# pick the estimators
+estimators <- c("bana", "dimmery", "rosenman")
+
+# run the experiment
+sim.output.cr <- purrr::map2_dfr(
+    tau.list, Sigma.list,
+    ~run.one.experiment.tau(
+      N = N, tau = .x, Sigma = .y, mu0 = mu0,
+      n.sims = n.sims, estimators = estimators),
+    .id = "expID"
+  )
+compound.mse.cr <- summarise.output.tau(sim.output.cr,
+                                        exp.design = "cr")
 
 ############################
 # plots
 ############################
 
-plot.compound.mse <- gen.plot.compound.mse(compound.mse.tau)
+compound.mse.data <- bind_rows(compound.mse.bana, compound.mse.cr)
+
+plot.compound.mse <- gen.plot.compound.mse(compound.mse.data)
 print(plot.compound.mse)
+
+# plot.change.compound.mse <- gen.plot.change.compound.mse(compound.mse.data)
+# print(plot.change.compound.mse)
 
 # tau.fig2 <- gen.fig2(sim.output)
 # tau.fig2[[1]] + tau.fig2[[2]]

@@ -6,8 +6,8 @@ library(Rcpp)
 library(RcppNumerical)
 library(tidyverse)
 
-source(here::here("Code", "Helper_Functions.R"))
-sourceCpp(here::here("Code", "numIntegrate.cpp"))
+source(here::here("code", "orig_sims_spring_2024", "Helper_Functions.R"))
+sourceCpp(here::here("code", "orig_sims_spring_2024", "numIntegrate.cpp"))
 
 ######################################################
 ##                    constants                     ##
@@ -16,7 +16,7 @@ sourceCpp(here::here("Code", "numIntegrate.cpp"))
 seed <- 2022
 
 riskPath <- FALSE
-K <- 1    # number of active treatments (total treatments = K + 1)
+K <- 3    # number of active treatments (total treatments = K + 1)
 N <- 2000   # eventual number of people in the trial
 st <- 100   # number of people in the trial at which point we report results
 # interval <- N - st      # interval at which to update parameters
@@ -28,7 +28,7 @@ run.eq   <- TRUE # equal allocation
 run.ney  <- TRUE # Neyman allocation
 run.rm   <- TRUE # risk minimization
 run.rmr  <- TRUE # risk minimization with randomness
-run.cogd <- TRUE # clip ogd (only works for K = 1)
+run.cogd <- FALSE # clip ogd (only works for K = 1)
 
 # hyperparameters (no covariance across potential outcomes for now)
 # means <- runif(K + 1, 1, 2)

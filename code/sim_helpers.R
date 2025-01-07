@@ -35,10 +35,10 @@ gen.tau.list.random <- function(n.experiments, tau.mean, tau.sd)
 
 ############################
 # Generate simulated data
-# static
+# design: completely randomized (static)
 ############################
 
-gen.data.static <- function(N, mu0, tau, Sigma)
+gen.data.cr <- function(N, mu0, tau, Sigma)
 {
   K <- nrow(Sigma) - 1
   mu <- c(mu0, mu0 + tau)
@@ -67,7 +67,7 @@ gen.data.static <- function(N, mu0, tau, Sigma)
 
 ############################
 # Generate simulated data
-# BANA: batch adaptive Neyman allocation
+# design: BANA--batch adaptive Neyman allocation
 # Blackwell 2022
 ############################
 
@@ -105,9 +105,10 @@ gen.data.bana <- function(N, mu0, tau, Sigma)
   # calculate treatment probabilities
   pi <- purrr::map_dbl(s2, ~sqrt(.x)/sum(sqrt(s2)))
 
-  # generate W treatment assignment with complete randomization
-
-  # number per treatment arm: take probability * total number per batch
+  # we need the total number assigned to all treatment arms to add
+  # up to the total number of units
+  # to get the number per treatment arm:
+  # take probability * total number per batch
   # and just round...see if it works
   n.per.k <- round(pi * N1)
   if (sum(n.per.k) != N1)
@@ -138,8 +139,7 @@ gen.data.bana <- function(N, mu0, tau, Sigma)
 
 ############################
 # Generate simulated data
-# BANA: batch adaptive Neyman allocation
-# Blackwell 2022
+# Rosenman sequential approach
 ############################
 
 gen.data.rosenman <- function(N, mu, Sigma)
@@ -308,72 +308,58 @@ est.tau.bana <- function(Yobs, W)
   return(tau.hat)
 }
 
-############################
-# Analyze data from one simulation
-# static experiment
-# calculate each treatment effect tau
-############################
-
-analyze.data.tau.static <- function(sim.data)
-{
-  # for convenience
-  K <- length(table(sim.data$W)) - 1
-  tau.names <- paste0("Tau", 1:K)
-
-  # calculate naive tau
-  mu.hat.naive  <- est.mu.naive(Yobs = sim.data$Yobs, W = sim.data$W)
-  tau.hat.naive <- est.tau.dm(mu.hat.naive)
-  names(tau.hat.naive) <- tau.names
-
-  # calculate Dimmery tau
-  mu.hat.dimm.js <- est.mu.dimmery.js(Yobs = sim.data$Yobs, W = sim.data$W)
-  tau.hat.dimm.js <- est.tau.dm(mu.hat.dimm.js)
-  names(tau.hat.dimm.js) <- tau.names
-
-  # calculate Rosenman tau
-  tau.hat.rosenman.js <- est.tau.rosenman.js(Yobs = sim.data$Yobs,
-                                             W = sim.data$W)
-  names(tau.hat.rosenman.js) <- tau.names
-
-  # collect results
-  tau.results <- bind_rows(tau.hat.naive,
-                           tau.hat.dimm.js,
-                           tau.hat.rosenman.js) %>%
-    add_column(.before = "Tau1",
-               estimator = c("naive", "dimmery", "rosenman"))
-
-  return(tau.results)
-}
-
 
 ############################
 # Analyze data from one simulation
-# BANA experiment
-# calculate each treatment effect tau
+# provide the list of estimators to use
+# naive is estimated by default in addition
 ############################
 
-analyze.data.tau.bana <- function(sim.data)
+analyze.data.tau <- function(sim.data,
+                             estimators = c("bana", "dimmery", "rosenman"))
 {
-  # for convenience
-  K <- length(table(sim.data$W)) - 1
-  tau.names <- paste0("Tau", 1:K)
-
   # estimate naive tau
   mu.hat.naive  <- est.mu.naive(Yobs = sim.data$Yobs,
                                  W = sim.data$W)
   tau.hat.naive <- est.tau.dm(mu.hat.naive)
-  names(tau.hat.naive) <- tau.names
 
-  # estimate BANA tau
-  tau.hat.bana <- est.tau.bana(Yobs = sim.data$Yobs,
-                               W = sim.data$W)
-  names(tau.hat.bana) <- tau.names
+  # function to convert a vector of taus into a nice dataframe
+  convert.vector <- function(tau.hat.vec, estimator.name)
+  {
+    tau.results <- data.frame(t(tau.hat.vec)) %>%
+      mutate(estimator = estimator.name) %>%
+      relocate(estimator, .before = 0)
+    colnames(tau.results) <- c("estimator", paste0("Tau", 1:K))
+    return(tau.results)
+  }
 
-  # collect results
-  tau.results <- bind_rows(tau.hat.naive,
-                           tau.hat.bana) %>%
-    add_column(.before = "Tau1",
-               estimator = c("naive", "bana"))
+  # prepare to collect results
+  tau.results <- convert.vector(tau.hat.naive, "naive")
+
+  if ("bana" %in% estimators)
+  {
+    # estimate BANA tau
+    tau.hat.bana <- est.tau.bana(Yobs = sim.data$Yobs,
+                                 W = sim.data$W)
+    tau.results <- bind_rows(tau.results,
+                             convert.vector(tau.hat.bana, "bana"))
+  }
+  if ("dimmery" %in% estimators)
+  {
+    # estimate Dimmery tau
+    mu.hat.dimm.js <- est.mu.dimmery.js(Yobs = sim.data$Yobs, W = sim.data$W)
+    tau.hat.dimm.js <- est.tau.dm(mu.hat.dimm.js)
+    tau.results <- bind_rows(tau.results,
+                             convert.vector(tau.hat.dimm.js, "dimmery"))
+  }
+  if ("rosenman" %in% estimators)
+  {
+    # estimate Rosenman tau
+    tau.hat.rosenman.js <- est.tau.rosenman.js(Yobs = sim.data$Yobs,
+                                               W = sim.data$W)
+    tau.results <- bind_rows(tau.results,
+                             convert.vector(tau.hat.rosenman.js, "rosenman"))
+  }
 
   return(tau.results)
 }
@@ -388,13 +374,15 @@ run.one.experiment.tau <- function(
     seed,
     N,
     tau, Sigma, mu0,
-    n.sims
+    n.sims,
+    estimators
   )
 {
   # run across all simulations
   tau.experiment.results <- purrr::map_dfr(
     1:n.sims,
-    ~run.one.sim.tau(1, N = N, mu0 = mu0, tau = tau, Sigma = Sigma),
+    ~run.one.sim.tau(1, N = N, mu0 = mu0, tau = tau, Sigma = Sigma,
+                     estimators = estimators),
     .id = "simID"
   ) %>%
   mutate(simID = as.integer(simID))
@@ -416,7 +404,9 @@ run.one.experiment.tau <- function(
 # Summarise and process output
 ############################
 
-summarise.output.tau <- function(sim.output.tau)
+# exp.design = experimental design
+
+summarise.output.tau <- function(sim.output.tau, exp.design)
 {
   # true DGP values
   truth.results.tau <- sim.output.tau %>%
@@ -458,26 +448,53 @@ summarise.output.tau <- function(sim.output.tau)
     mutate(compound.mse = rowSums(across(starts_with("Tau")))) %>%
     dplyr::select(expID, estimator, compound.mse)
 
+  compound.mse.tau <- compound.mse.tau %>%
+    mutate(design = exp.design)
+
   return(compound.mse.tau)
 }
 
 ############################
-# plot
+# generate plot
+# compound MSE
+############################
+
+gen.plot.compound.mse <- function(compound.mse.data)
+{
+
+  # generate plot
+  plot.tau <-
+    ggplot(compound.mse.data, aes(x = compound.mse,
+                              y = expID,
+                              colour = design,
+                              shape = estimator)) +
+    geom_point() +
+    xlab("Compound MSE") +
+    ylab("Experiment") +
+    theme_minimal() +
+    # scale_y_continuous(breaks = seq(0, n.sims, 1)) +
+    ggtitle("Estimation of Tau")
+
+  return(plot.tau)
+}
+
+############################
+# generate plot
 # percent change in compound MSE between naive and shrinkage estimator
 # figure 3 in Dimmery et. al.
 ############################
 
-gen.plot.compound.mse <- function(compound.mse.tau)
+gen.plot.change.compound.mse <- function(compound.mse.data)
 {
 
-  plot.data.tau <- compound.mse.tau %>%
+  plot.data.tau <- compound.mse.data %>%
     pivot_wider(names_from = estimator, values_from = compound.mse) %>%
     ungroup() %>%
-    mutate(across(!c(expID, naive),
+    mutate(across(!c(expID, design, naive),
                   ~ 100 * (.x - naive)/naive)) %>%
     arrange(expID) %>%
     dplyr::select(!naive) %>%
-    pivot_longer(cols = !expID,
+    pivot_longer(cols = !c(expID, design),
                  names_to = "estimator",
                  values_to = "percent.change")
 
@@ -486,7 +503,8 @@ gen.plot.compound.mse <- function(compound.mse.tau)
   plot.tau <-
     ggplot(plot.data.tau, aes(x = percent.change,
                               y = expID,
-                              colour = estimator)) +
+                              colour = design,
+                              shape = estimator)) +
     geom_point() +
     geom_vline(xintercept = 0) +
     xlab("Percent Change in Compound MSE") +
@@ -621,191 +639,4 @@ jsRiskWrapper <- function(ns, tau, V, ctrlArm = TRUE) {
 
   jsRisk(sigma, mu)
 }
-################################################################################
-# Code for calculating mu instead of tau
-# arm means instead of treatment effects
-# not currently in use
-################################################################################
 
-
-############################
-# Run one simulation
-# calculate mean of each treatment arm mu
-############################
-
-# run.one.sim.mu <- function(N, mu, Sigma)
-# {
-#   # generate simulated data
-#   sim.data <- gen.data.static(N, mu, Sigma)
-#
-#   # for convenience
-#   K <- nrow(Sigma) - 1
-#   mu.names <- paste0("Mu", 0:K)
-#
-#   # calculate naive mu
-#   mu.hat.naive   <- calc.naive.mu(Yobs = sim.data$Yobs, W = sim.data$W)
-#   names(mu.hat.naive) <- mu.names
-#
-#   # calculate Dimmery mu
-#   mu.hat.dimm.js <- calc.dimmery.mu.js(Yobs = sim.data$Yobs, W = sim.data$W)
-#   names(mu.hat.dimm.js) <- mu.names
-#
-#   # collect results
-#   mu.results <- bind_rows(mu.hat.naive,
-#                           mu.hat.dimm.js) %>%
-#     add_column(.before = "Mu0",
-#                estimator = c("naive", "dimmery"))
-#
-#   return(mu.results)
-# }
-
-# ############################
-# # Run one experiment
-# # calculate mean of each treatment arm mu
-# # within an experiment, tau is fixed
-# ############################
-#
-# run.one.experiment.mu <- function(seed,
-#                                   N,
-#                                   tau.mean, tau.sd,
-#                                   mu0, Sigma,
-#                                   n.sims)
-# {
-#   # generate treatment effect and arm means
-#   set.seed(seed)
-#   tau <- rnorm(K, mean = tau.mean, sd = tau.sd)
-#   mu <- c(mu0, mu0 + tau)
-#
-#   # run across all simulations
-#   mu.experiment.results <- purrr::map_dfr(
-#     1:n.sims,
-#     ~run.one.sim.mu(N = N, mu = mu, Sigma = Sigma),
-#     .id = "simID"
-#   ) %>%
-#     mutate(simID = as.integer(simID))
-#
-#   # add the true DGP values to the results df for later reference
-#   mu.names <- paste0("Mu", 0:K)
-#   truth <- tibble(simID = 0, estimator = "truth")
-#   for (k in 0:K)
-#   {
-#     truth <- bind_cols(truth, !!(mu.names[k + 1]) := mu[k + 1])
-#   }
-#   mu.experiment.results <- mu.experiment.results %>%
-#     add_row(truth, .before = 1)
-#
-#   return(mu.experiment.results)
-# }
-#
-# # experiments that calculate mu
-# sim.output.mu <-
-#   purrr::map_dfr(
-#     seeds,
-#     ~run.one.experiment.mu(seed = .x, N = N,
-#                            tau.mean = tau.mean, tau.sd = tau.sd,
-#                            mu0 = mu0, Sigma = Sigma,
-#                            n.sims = n.sims),
-#     .id = "expID"
-#   ) %>%
-#   mutate(expID = as.integer(expID))
-
-# #####
-# # mu
-# #####
-#
-# # true DGP values
-# truth.results.mu <- sim.output.mu %>%
-# filter(estimator == "truth")
-#
-# # simulation results
-# sim.results.mu <- sim.output.mu %>%
-#   filter(estimator != "truth")
-#
-# # calculate squared error (se)
-# se.results.mu <- NULL
-# for (e in 1:n.experiments)
-# {
-#   # filter to this experiment only
-#   exp.output.mu <- sim.results.mu %>%
-#     filter(expID == e)
-#
-#   # (estimated value - true value)^2
-#   exp.se.results <- map2_dfr(exp.output.mu[, 4:(K + 4)],
-#                              truth.results.mu[e, 4:(K + 4)],
-#                              ~(.x - .y)^2)
-#   exp.se.results <- bind_cols(exp.output.mu[,1:3], exp.se.results)
-#   se.results.mu <- bind_rows(se.results.mu, exp.se.results)
-# }
-#
-# # calculate mean squared error across simulations
-# mse.results.mu <- se.results.mu %>%
-#   group_by(expID, estimator) %>%
-#   summarise(across(starts_with("Mu"), mean))
-#
-# # calculate compound mean squared error across arms
-# compound.mse.mu <- mse.results.mu %>%
-#   mutate(compound.mse = rowSums(across(starts_with("Mu")))) %>%
-#   dplyr::select(expID, estimator, compound.mse)
-#
-#
-# # wrangle data into plotting format
-# plot.data.mu <- compound.mse.mu %>%
-#   pivot_wider(names_from = estimator, values_from = compound.mse) %>%
-#   mutate(dimm.percent.change = 100 * (dimmery - naive)/naive) %>%
-#   arrange(expID) %>%
-#   dplyr::select(expID, dimm.percent.change) %>%
-#   pivot_longer(cols = c(dimm.percent.change),
-#                names_to = "estimator",
-#                values_to = "percent.change") %>%
-#   mutate(estimator = recode(estimator, dimm.percent.change = "Dimmery"))
-#
-# # generate plot
-# plot.mu <-
-#   ggplot(plot.data.mu, aes(x = percent.change,
-#                            y = expID,
-#                            colour = estimator)) +
-#   geom_point() +
-#   geom_vline(xintercept = 0) +
-#   xlab("Percent Change in Compound MSE") +
-#   ylab("Experiment") +
-#   theme_minimal() +
-#   scale_y_continuous(breaks = seq(0, n.sims, 1)) +
-#   ggtitle("Estimation of Mu")
-# #####
-# # Figure 2
-# #####
-# calculate the mean mu across arms for each simulation
-# this is to allow calculate the "relative" effect
-# compared to the overall average within each experiment
-# (Fig 2 in Dimmery)
-# sim.mean.mu <- sim.results.mu %>%
-#   mutate(sim.mean = rowMeans(pick(starts_with("Mu")))) %>%
-#   dplyr::select(expID, simID, estimator, sim.mean) %>%
-#   filter(estimator == "naive") %>%
-#   dplyr::select(-estimator)
-#
-# # wrangle simulation results into plotting format
-# sim.results.long <- sim.results.mu %>%
-#   pivot_longer(cols = starts_with("Mu")) %>%
-#   pivot_wider(names_from = estimator,
-#               values_from = value)
-# plot.data.shrink <- left_join(sim.results.long, sim.mean.mu,
-#                               by = c("expID", "simID"))
-#
-# # compare arm mean relative to the overall average
-# plot.data.shrink <- plot.data.shrink %>%
-#   mutate(rel.effect.naive = abs(naive - sim.mean),
-#          rel.effect.dimmery = abs(dimmery - sim.mean))
-#
-#
-# # generate plot
-# # note: currently plot shows absolute effects,
-# # not relative effects like in Fig 2
-# plot.shrink <-
-#   ggplot(plot.data.shrink,
-#          aes(x = naive,
-#              y = dimmery,
-#              colour = expID)) +
-#   geom_point() +
-#   geom_abline(slope = 1, intercept = 0)
-# plot.shrink
