@@ -1,4 +1,4 @@
-rm(list = ls())
+# rm(list = ls())
 library(here)
 library(mvtnorm)
 library(parallel)
@@ -16,7 +16,7 @@ sourceCpp(here::here("code", "orig_sims_spring_2024", "numIntegrate.cpp"))
 seed <- 2022
 
 riskPath <- FALSE
-K <- 3    # number of active treatments (total treatments = K + 1)
+K <- 6    # number of active treatments (total treatments = K + 1)
 N <- 2000   # eventual number of people in the trial
 st <- 100   # number of people in the trial at which point we report results
 # interval <- N - st      # interval at which to update parameters
@@ -41,9 +41,9 @@ variances <- c(rep(1, 4), rep(2, 3))
 causalEffects <- means[2:(K + 1)] - means[1]
 
 # fixed hyperparameters: K = 1
-means <- c(0, 2)
-variances <- c(1, 2)
-causalEffects <- means[2:(K + 1)] - means[1]
+# means <- c(0, 2)
+# variances <- c(1, 2)
+# causalEffects <- means[2:(K + 1)] - means[1]
 
 # for parallelization
 no.cores <- detectCores() - 1

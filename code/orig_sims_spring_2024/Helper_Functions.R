@@ -210,11 +210,11 @@ meanRisks <- function(runningResults, causalEffects) {
 
   # constants
   N <- length(runningResults)
-  K <- length(runningResults[[1]]$ests)
+  K <- length(runningResults[[1]]$diffInMeansEsts)
 
   # difference in means estimates approach
   diffEsts <- matrix(
-    t(sapply(runningResults, FUN = function(x) {x$ests})),
+    t(sapply(runningResults, FUN = function(x) {x$diffInMeansEsts})),
     ncol = K, nrow = N, byrow = FALSE
   )
 
@@ -224,7 +224,7 @@ meanRisks <- function(runningResults, causalEffects) {
 
   # J-S approach
   sigmaEsts <- matrix(
-    t(sapply(runningResults, FUN = function(x) { x$vars })),
+    t(sapply(runningResults, FUN = function(x) { x$diffInMeansVars})),
     ncol = K, nrow = N, byrow = FALSE
   )
   shrinkageFactors <- (1 - (K - 2) * sigmaEsts /
@@ -233,14 +233,18 @@ meanRisks <- function(runningResults, causalEffects) {
   jsEstRisks <- rowSums(
     (jsEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2
   )
-  diffEsts <- t(sapply(runningResults, FUN = function(x) {x$ests}))
-  diffEstRisks <- rowSums((diffEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2)
+  diffEsts <- t(sapply(runningResults, FUN = function(x) {x$diffInMeansEsts}))
+  diffEstRisks <- rowSums(
+    (diffEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2)
 
   # J-S approach
-  sigmaEsts <- t(sapply(runningResults, FUN = function(x) {x$vars}))
-  shrinkageFactors <- (1 - (K - 2)*sigmaEsts/matrix(rowSums(diffEsts^2), ncol = K, nrow = N))
-  jsEsts <- shrinkageFactors*diffEsts
-  jsEstRisks <- rowSums((jsEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2)
+  sigmaEsts <- t(sapply(runningResults, FUN = function(x) {x$diffInMeansVars}))
+  shrinkageFactors <- (1 - (K - 2) * sigmaEsts /
+                      matrix(rowSums(diffEsts^2), ncol = K, nrow = N))
+  jsEsts <- shrinkageFactors * diffEsts
+  jsEstRisks <- rowSums(
+    (jsEsts - matrix(causalEffects, ncol = K, nrow = N, byrow = TRUE))^2
+  )
 
   return(list(diffEstRisks = diffEstRisks, jsEstRisks = jsEstRisks))
 }
