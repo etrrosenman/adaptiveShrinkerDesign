@@ -12,10 +12,10 @@ library(simhelpers)
 library(tidyverse)
 
 source(here::here("code", "sim_helpers.R"))
+source(here::here("code", "sim_helpers_js.R"))
 
 # TODO
 # 1. standard evaluations for any estimator + graphs
-# 2. BANA estimator
 # 3. Rosenman sequential procedure
 
 ##################################################
@@ -24,16 +24,21 @@ source(here::here("code", "sim_helpers.R"))
 ##################################################
 
 # number of "simulations" (repetitions within the same experiment)
-n.sims <- 100
+n.sims <- 1
 
 # number of active treatments
-K <- 29
+K <- 4
 # total treatments = K + 1
 
 # number of units in each arm
 n.k <- 100
 # number of units in each simulation
 N <- n.k * (K + 1)
+
+# size of first batch
+# for BANA: report results after first batch
+# for Rosenman: start sequential after first batch
+b1 <- 20
 
 # mean of control group
 mu0 <- 0
@@ -102,11 +107,30 @@ Sigma.list <- list(
 #####
 # for debugging
 # Sigma <- Sigma.list[[1]]; tau <- tau.list[[1]]
-
+#####
 
 ############################
 # run all experiments
 ############################
+
+# pick the experimental design
+# complete randomization
+run.one.sim.tau <- simhelpers::bundle_sim(
+  gen.data.cr, analyze.data.tau
+)
+# pick the estimators
+estimators <- c("dimmery", "rosenman")
+
+# run the experiment
+sim.output.cr <- purrr::map2_dfr(
+  tau.list, Sigma.list,
+  ~run.one.experiment.tau(
+    N = N, tau = .x, Sigma = .y, mu0 = mu0, b1 = NULL,
+    n.sims = n.sims, estimators = estimators),
+  .id = "expID"
+)
+compound.mse.cr <- summarise.output.tau(sim.output.cr,
+                                        exp.design = "cr")
 
 # pick the experimental design
 # BANA
@@ -120,31 +144,32 @@ estimators <- c("bana", "dimmery", "rosenman")
 sim.output.bana <- purrr::map2_dfr(
     tau.list, Sigma.list,
     ~run.one.experiment.tau(
-      N = N, tau = .x, Sigma = .y, mu0 = mu0,
+      N = N, tau = .x, Sigma = .y, mu0 = mu0, b1 = b1,
       n.sims = n.sims, estimators = estimators),
     .id = "expID"
   )
 compound.mse.bana <- summarise.output.tau(sim.output.bana,
                                           exp.design = "bana")
 
+
 # pick the experimental design
-# complete randomization
+# risk minimization
 run.one.sim.tau <- simhelpers::bundle_sim(
-  gen.data.cr, analyze.data.tau
+  gen.data.rm, analyze.data.tau
 )
 # pick the estimators
-estimators <- c("bana", "dimmery", "rosenman")
+estimators <- c("dimmery", "rosenman")
 
 # run the experiment
-sim.output.cr <- purrr::map2_dfr(
-    tau.list, Sigma.list,
-    ~run.one.experiment.tau(
-      N = N, tau = .x, Sigma = .y, mu0 = mu0,
-      n.sims = n.sims, estimators = estimators),
-    .id = "expID"
-  )
-compound.mse.cr <- summarise.output.tau(sim.output.cr,
-                                        exp.design = "cr")
+sim.output.rm <- purrr::map2_dfr(
+  tau.list, Sigma.list,
+  ~run.one.experiment.tau(
+    N = N, tau = .x, Sigma = .y, mu0 = mu0, b1 = b1,
+    n.sims = n.sims, estimators = estimators),
+  .id = "expID"
+)
+compound.mse.rm <- summarise.output.tau(sim.output.rm,
+                                        exp.design = "rm")
 
 ############################
 # plots
@@ -153,6 +178,9 @@ compound.mse.cr <- summarise.output.tau(sim.output.cr,
 compound.mse.data <- bind_rows(compound.mse.bana, compound.mse.cr)
 
 plot.compound.mse <- gen.plot.compound.mse(compound.mse.data)
+print(plot.compound.mse)
+
+plot.compound.mse <- gen.plot.compound.mse(compound.mse.rm)
 print(plot.compound.mse)
 
 # plot.change.compound.mse <- gen.plot.change.compound.mse(compound.mse.data)

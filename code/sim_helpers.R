@@ -38,7 +38,7 @@ gen.tau.list.random <- function(n.experiments, tau.mean, tau.sd)
 # design: completely randomized (static)
 ############################
 
-gen.data.cr <- function(N, mu0, tau, Sigma)
+gen.data.cr <- function(N, mu0, tau, Sigma, b1 = NULL)
 {
   K <- nrow(Sigma) - 1
   mu <- c(mu0, mu0 + tau)
@@ -69,9 +69,10 @@ gen.data.cr <- function(N, mu0, tau, Sigma)
 # Generate simulated data
 # design: BANA--batch adaptive Neyman allocation
 # Blackwell 2022
+# NOTE: very inefficient!
 ############################
 
-gen.data.bana <- function(N, mu0, tau, Sigma)
+gen.data.bana <- function(N, mu0, tau, Sigma, b1)
 {
   K <- nrow(Sigma) - 1
   mu <- c(mu0, mu0 + tau)
@@ -80,21 +81,36 @@ gen.data.bana <- function(N, mu0, tau, Sigma)
   Y <- mvrnorm(n = N, mu = mu, Sigma = Sigma)
 
   # two batches for BANA
-  N1 <- N / 2
-  N2 <- N / 2
+  N1 <- b1
+  N2 <- N - b1
 
   #######
   # first batch: b1
   #######
 
+  # we need the total number assigned to all treatment arms to add
+  # up to the total number of units
+  # to get the number per treatment arm:
+  # take probability * total number per batch
+  # and just round...see if it works
+  n.each.arm <- round(N1 / (K + 1))
+  # vector of number of units in each arm
+  n.per.k.b1 <- rep(n.each.arm, K + 1)
+  if (sum(n.per.k.b1) != N1)
+  {
+    # if simple rounding doesn't work, adjust the total count
+    # using the last arm
+    n.per.k.b1[K + 1] <- N1 - sum(n.per.k.b1[1:K])
+  }
+
   # generate W treatment assignment with complete randomization
   ind <- NULL
-  for (k in 0:K) { ind <- c(ind, rep(k, N1 / (K + 1))) }
+  for (k in 0:K) { ind <- c(ind, rep(k, n.per.k.b1[k + 1])) }
   W.b1 <- sample(ind)
 
   # generate Yobs
   Yobs.b1 <- NULL
-  for (i in 1:N1) { Yobs.b1 <- c(Yobs.b1, Y[i, W.b1[i] + 1]) }
+  for (i in 1:N1) { Yobs.b1[i] <- Y[i, W.b1[i] + 1] }
 
   #######
   # second batch: b2
@@ -110,27 +126,28 @@ gen.data.bana <- function(N, mu0, tau, Sigma)
   # to get the number per treatment arm:
   # take probability * total number per batch
   # and just round...see if it works
-  n.per.k <- round(pi * N1)
-  if (sum(n.per.k) != N1)
+  n.per.k.b2 <- round(pi * N2)
+  if (sum(n.per.k.b2) != N2)
   {
     # if simple rounding doesn't work, adjust the total count
     # using the last arm
-    n.per.k[K + 1] <- N1 - sum(n.per.k[1:K])
+    n.per.k.b2[K + 1] <- N2 - sum(n.per.k.b2[1:K])
   }
 
   # complete randomization
   ind <- NULL
-  for (k in 0:K) { ind <- c(ind, rep(k, n.per.k[k + 1])) }
+  for (k in 0:K) { ind <- c(ind, rep(k, n.per.k.b2[k + 1])) }
   W.b2 <- sample(ind)
 
   # generate Yobs
   Yobs.b2 <- NULL
-  for (i in 1:N2) { Yobs.b2 <- c(Yobs.b2, Y[i, W.b2[i] + 1]) }
+  for (i in 1:N2) { Yobs.b2[i] <- Y[i, W.b2[i] + 1] }
 
   # save final data
   sim.data <- tibble(
     W = c(W.b1, W.b2),
-    Yobs = c(Yobs.b1, Yobs.b2)
+    Yobs = c(Yobs.b1, Yobs.b2),
+    batch = c(rep(1, N1), rep(2, N2))
   )
 
   return(sim.data)
@@ -139,50 +156,78 @@ gen.data.bana <- function(N, mu0, tau, Sigma)
 
 ############################
 # Generate simulated data
-# Rosenman sequential approach
+# Sequential risk minimization (rm) approach
 ############################
 
-gen.data.rosenman <- function(N, mu, Sigma)
+gen.data.rm <- function(N, mu0, tau, Sigma, b1)
 {
   K <- nrow(Sigma) - 1
+  mu <- c(mu0, mu0 + tau)
 
   # generate true potential outcomes
   Y <- mvrnorm(n = N, mu = mu, Sigma = Sigma)
 
-  # vectors to store data as we go
+  # store treatment assignment and Yobs
+  W <- NULL
+  Yobs <- NULL
+
+  # for fast computation of means and variances
   running.sums <- rep(0, K + 1)
   running.square.sums <- rep(0, K + 1)
   running.sample.sizes <- rep(0, K + 1)
 
-  W <- rep(NA, N)
-
+  # NOTE: for loop to be replaced if too slow
   for (i in 1:N)
   {
-    if (i < st)
+    # print progress
+    if (i %% 100 == 0)
+    {
+      system(sprintf('echo "%s"', i))
+    }
+
+    if (i <= b1)
     {
       W[i] <- i %% (K + 1)
     } else
     {
-      mean.ests <- running.sums/running.sample.sizes
-      var.ests <- (running.square.sums/running.sample.sizes -
-                   (running.sums/running.sample.sizes)^2)
+      mean.ests <- running.sums / running.sample.sizes
+      var.ests <- running.square.sums / running.sample.sizes - mean.ests^2
 
+      # # slow version
+      # # estimate current mean for each arm
+      # mean.ests <- purrr::map_dbl(0:K, ~mean(Yobs[W == .x]))
+      # # estimate current variance for each arm
+      # var.ests <- purrr::map_dbl(0:K, ~var(Yobs[W == .x]) *
+      #                                 (sum(W == .x) - 1) / sum(W == .x))
+      # # sample sizes for each arm
+      # sample.sizes2 <- purrr::map_dbl(0:K, ~sum(W == .x))
+
+      # estimate risk for each arm
       riskFunction <- function(k)
       {
-        ss <- runningSampleSizes
+        ss <- running.sample.sizes
         ss[k + 1] <- ss[k + 1] + 1
-        return(jsRiskWrapper.rcpp(ss, means, variances))
+        return(calc.js.wrisk.wrapper(ss, mean.ests, var.ests))
       }
-      risks <- sapply(0:K, riskFunction)
-      W <- which.min(risks) - 1
+      risks <- purrr::map_dbl(0:K, ~riskFunction(.x))
+
+      # select the treatment assignment
+      W[i] <- which.min(risks) - 1
     }
+
+    # record observed outcome
+    Yobs[i] <- Y[i, W[i] + 1]
+
+    # update all the running data
+    running.sums[W[i] + 1] <- running.sums[W[i] + 1] + Yobs[i]
+    running.square.sums[W[i] + 1] <- running.square.sums[W[i] + 1] + Yobs[i]^2
+    running.sample.sizes[W[i] + 1] <- running.sample.sizes[W[i] + 1] + 1
   }
-  s2 <- purrr::map_dbl(0:K, ~var(Yobs.b1[W.b1 == .x]))
 
   # save final data
   sim.data <- tibble(
-    W = c(W.b1, W.b2),
-    Yobs = c(Yobs.b1, Yobs.b2)
+    W = W,
+    Yobs = Yobs
   )
 
   return(sim.data)
@@ -290,11 +335,10 @@ est.tau.dm <- function(mu.hat)
 ############################
 
 # calculate mean of each arm
-est.tau.bana <- function(Yobs, W)
+est.tau.bana <- function(Yobs, W, b1)
 {
-  N <- length(Yobs)
-  N1 <- N / 2
-  N2 <- N / 2
+  N1 <- b1
+  N2 <- N - b1
 
   mu.hat.naive.b1  <- est.mu.naive(Yobs[1:N1],
                                    W[1:N1])
@@ -311,16 +355,18 @@ est.tau.bana <- function(Yobs, W)
 
 ############################
 # Analyze data from one simulation
-# provide the list of estimators to use
-# naive is estimated by default in addition
 ############################
+
+# estimators = list of estimators to use
+# naive is estimated by default in addition
+# b1 = size of first batch
 
 analyze.data.tau <- function(sim.data,
                              estimators = c("bana", "dimmery", "rosenman"))
 {
   # estimate naive tau
   mu.hat.naive  <- est.mu.naive(Yobs = sim.data$Yobs,
-                                 W = sim.data$W)
+                                W = sim.data$W)
   tau.hat.naive <- est.tau.dm(mu.hat.naive)
 
   # function to convert a vector of taus into a nice dataframe
@@ -340,7 +386,8 @@ analyze.data.tau <- function(sim.data,
   {
     # estimate BANA tau
     tau.hat.bana <- est.tau.bana(Yobs = sim.data$Yobs,
-                                 W = sim.data$W)
+                                 W = sim.data$W,
+                                 b1 = b1)
     tau.results <- bind_rows(tau.results,
                              convert.vector(tau.hat.bana, "bana"))
   }
@@ -373,7 +420,7 @@ analyze.data.tau <- function(sim.data,
 run.one.experiment.tau <- function(
     seed,
     N,
-    tau, Sigma, mu0,
+    tau, Sigma, mu0, b1 = NULL,
     n.sims,
     estimators
   )
@@ -381,7 +428,7 @@ run.one.experiment.tau <- function(
   # run across all simulations
   tau.experiment.results <- purrr::map_dfr(
     1:n.sims,
-    ~run.one.sim.tau(1, N = N, mu0 = mu0, tau = tau, Sigma = Sigma,
+    ~run.one.sim.tau(1, N = N, mu0 = mu0, tau = tau, Sigma = Sigma, b1 = b1,
                      estimators = estimators),
     .id = "simID"
   ) %>%
@@ -574,69 +621,4 @@ gen.plot.shrinkage <- function(sim.output.tau)
   return(list(plot.shrink.dimmery, plot.shrink.rosenman))
 }
 
-
-############################
-# calculate James-Stein estimator risk
-############################
-
-calc.js.risk <- function(sigma, mu)
-{
-  # component functions
-  f <- function(t) {
-    prod(1 + 2 * t * B)^(-1/2)
-  }
-  g <- function(t) {
-    exp(1 / 2 * (sum(xi^2 / (1 + 2 * t * sigma)) - sum(xi^2)))
-  }
-  h <- function(t) {
-    sum(sigma^3 / (1 + 2 * t * sigma) +
-        sigma^3 * xi^2 / (1 + 2 * t * sigma)^2)
-  }
-
-  # integrand function
-  integrand <- function(t) {
-    (K + 2) * f(t) * g(t) * h(t) * t^(q - 1) - 2 * sum(sigma^2) * f(t) * g(t)
-  }
-
-  # compute preliminaries
-  xi <- sigma^(-1/2) * mu
-  K <- length(xi)
-
-  # construct the matrices
-  A <- diag(sigma^3)
-  B <- diag(sigma)
-  p <- 1
-  q <- 2
-
-  # return the integral
-  invisible(capture.output(
-    val <- 1/K*(sum(sigma) + (K - 2) /
-          gamma(q)*(pracma::quadinf(integrand, xa = 0, xb = Inf)$Q))))
-
-  return(val)
-}
-
-############################
-# calculate James-Stein estimator risk
-# wrapper function
-############################
-
-
-# wrapper function to provide the variances
-jsRiskWrapper <- function(ns, tau, V, ctrlArm = TRUE) {
-
-  # compute preliminaries
-  if (ctrlArm) {
-    K <- length(tau) - 1
-    sigma <- (V/ns)[-1] + (V/ns)[1]
-    mu <- (tau[-1] - tau[1])
-
-  } else {
-    K <- length(tau)
-    sigma <- (V/ns)
-    mu <- tau
-  }
-
-  jsRisk(sigma, mu)
-}
 
