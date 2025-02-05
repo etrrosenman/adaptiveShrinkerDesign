@@ -25,7 +25,7 @@ colMeans((data - matrix(mu, nrow = N, ncol = K, byrow = TRUE))^2)
 diag(Sigma)
 
 #############################################
-##        simple shrinkage funciton        ##
+##        simple shrinkage function        ##
 #############################################
 
 # build the shrinker
