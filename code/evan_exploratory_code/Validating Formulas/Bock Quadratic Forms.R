@@ -81,6 +81,9 @@ sum(diag(Sigma)) + (p^2 - 4) * integrate(f1, 0, Inf)$value -
 sum(diag(Sigma)) + (p - 2)*integrate(f3, 0, Inf)$value
 
 K * calc.bock.risk(Sigma, mu)
+K * calc_bock_risk(Sigma, mu)
 
-
+# compare compute time
+microbenchmark::microbenchmark(calc.bock.risk(Sigma, mu))
+microbenchmark::microbenchmark(calc_bock_risk(Sigma, mu))
 
