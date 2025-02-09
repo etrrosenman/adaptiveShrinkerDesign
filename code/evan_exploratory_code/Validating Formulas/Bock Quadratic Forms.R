@@ -45,8 +45,8 @@ empiricalAvgs2
 #############################################
 
 f1 <- function(t) {
-  (1 + 2*t)^(-K/2) * exp(-A * t/(1 + 2*t)) * 
-    (sum(diag(Sigma))/(1 + 2*t) + 
+  (1 + 2*t)^(-K/2) * exp(-A * t/(1 + 2*t)) *
+    (sum(diag(Sigma))/(1 + 2*t) +
        as.numeric(t(mu) %*% mu)/(1 + 2*t)^2) * t
 }
 integrate(f1, 0, Inf)
@@ -58,26 +58,29 @@ f2 <- function(t) {
 integrate(f2, 0, Inf)
 
 f3 <- function(t) {
-  (1 + 2*t)^(-K/2) * exp(-A * t/(1 + 2*t)) * 
-    ((p + 2) * t * ( sum(diag(Sigma))/(1 + 2*t) + 1/(1 + 2*t)^2) - 
+  (1 + 2*t)^(-K/2) * exp(-A * t/(1 + 2*t)) *
+    ((p + 2) * t * ( sum(diag(Sigma))/(1 + 2*t) + 1/(1 + 2*t)^2) -
        2 * sum(diag(Sigma)))
 }
 
-  
+
 #############################################
 ##        compute the shrinker risk        ##
 #############################################
 
 empiricalRisk <- mean(apply(samples, 1, FUN = function(tau) {
-  
+
   delta_b <- (1 - (p - 2)/as.numeric(t(tau) %*% solve(Sigma) %*% tau))*tau
   sum((delta_b - mu)^2)
-  
+
 }))
 sum(diag(Sigma))
 empiricalRisk
-sum(diag(Sigma)) + (p^2 - 4) * integrate(f1, 0, Inf)$value - 
+sum(diag(Sigma)) + (p^2 - 4) * integrate(f1, 0, Inf)$value -
   2 * (p - 2) * sum(diag(Sigma)) * integrate(f2, 0, Inf)$value
 sum(diag(Sigma)) + (p - 2)*integrate(f3, 0, Inf)$value
+
+K * calc.bock.risk(Sigma, mu)
+
 
 
