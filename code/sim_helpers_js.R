@@ -70,8 +70,7 @@ calc.js.risk <- function(sigma, mu)
 # calculate Bock estimator risk
 ############################
 
-calc.bock.risk <- function(sigma, mu)
-{
+calc.bock.risk <- function(sigma, mu) {
 
   # integrand function
   integrand <- function(t) {
