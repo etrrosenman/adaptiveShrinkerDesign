@@ -11,9 +11,9 @@ library(purrr)
 library(simhelpers)
 library(tidyverse)
 
-source(here::here("code", "sim_helpers.R"))
-source(here::here("code", "sim_plots.R"))
-source(here::here("code", "sim_helpers_js.R"))
+source(here::here("R", "sim_helpers.R"))
+# source(here::here("R", "sim_plots.R"))
+source(here::here("R", "sim_helpers_js.R"))
 
 ##################################################
 # Setup
@@ -56,10 +56,7 @@ plot.data <- sim.data %>%
 
 risk.path.plot <-
   ggplot(plot.data, aes(x = id, y = risk,
-                      colour = risk.type)) +
+                        colour = risk.type)) +
   geom_line()
 
 print(risk.path.plot)
-
-
-

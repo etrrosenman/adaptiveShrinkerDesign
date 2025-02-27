@@ -320,3 +320,25 @@ run.one.experiment.tau <- function(
 }
 
 
+
+
+# remove the first few rows of "burn-in"
+# where we don't have enough units to calculate anything
+# tau.hat.dm <- tau.hat.dm[(2 * K + 2):N,]
+# sigma.hat.dm <- sigma.hat.dm[(2 * K + 2):N,]
+
+# calculate the L2 norm of tau
+# sum of squares function
+l2.fn <- function(x){ sum(x^2) }
+tau.hat.dm.l2 <- tau.hat.dm %>%
+  rowwise() %>%
+  mutate(ss = l2.fn(c_across(everything())))
+
+# calculate the tr(Sigma)
+tr.Sigma <- sigma.hat.dm %>%
+  rowwise() %>%
+  mutate(s = sum(c_across(everything())))
+
+
+
+

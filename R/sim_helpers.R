@@ -192,7 +192,3 @@ est.tau.dm <- function(mu.hat)
   tau.hat <- purrr::map_dbl(mu.hat[2:length(mu.hat)], ~.x - mu.hat[1])
   return(tau.hat)
 }
-
-
-
-
