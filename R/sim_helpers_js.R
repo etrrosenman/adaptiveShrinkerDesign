@@ -3,24 +3,13 @@
 # the risk of any estimator
 ############################
 
-# wrapper function to provide the variances
-calc.risk.wrapper <- function(ns, tau, V, ctrlArm = TRUE,
-                              riskFunc = calc.js.risk) {
+# wrapper function
+calc.risk.wrapper <- function(ss, mu.hat, V.hat,
+                              riskFunction = calc.js.risk)
+{
 
-  # debug
-  # ns = ss; tau = mean.ests; V = var.ests; ctrlArm = TRUE;
-
-  # compute preliminaries
-  if (ctrlArm) {
-    sigma <- (V/ns)[-1] + (V/ns)[1]
-    mu <- tau[-1] - tau[1]
-
-  } else {
-    sigma <- (V/ns)
-    mu <- tau
-  }
-
-  risk <- riskFunc(sigma, mu)
+  vals <- calc.tau.Sigma(ss, mu.hat, V.hat)
+  risk <- riskFunction(vals$tau.hat, vals$Sigma.hat)
   return(risk)
 }
 
@@ -29,38 +18,41 @@ calc.risk.wrapper <- function(ns, tau, V, ctrlArm = TRUE,
 # calculate James-Stein estimator risk
 ############################
 
-calc.js.risk <- function(sigma, mu)
+calc.js.risk <- function(tau.hat, Sigma.hat)
 {
+  sigma.hat <- diag(Sigma.hat)
+
   # component functions
   f <- function(t) {
     prod(1 + 2 * t * B)^(-1/2)
   }
   g <- function(t) {
-    exp(1 / 2 * (sum(xi^2 / (1 + 2 * t * sigma)) - sum(xi^2)))
+    exp(1 / 2 * (sum(xi^2 / (1 + 2 * t * sigma.hat)) - sum(xi^2)))
   }
   h <- function(t) {
-    sum(sigma^3 / (1 + 2 * t * sigma) +
-          sigma^3 * xi^2 / (1 + 2 * t * sigma)^2)
+    sum(sigma.hat^3 / (1 + 2 * t * sigma.hat) +
+          sigma.hat^3 * xi^2 / (1 + 2 * t * sigma.hat)^2)
   }
 
   # integrand function
   integrand <- function(t) {
-    (K + 2) * f(t) * g(t) * h(t) * t^(q - 1) - 2 * sum(sigma^2) * f(t) * g(t)
+    (K + 2) * f(t) * g(t) * h(t) * t^(q - 1) -
+      2 * sum(sigma.hat^2) * f(t) * g(t)
   }
 
   # compute preliminaries
-  xi <- sigma^(-1/2) * mu
+  xi <- sigma.hat^(-1/2) * tau.hat
   K <- length(xi)
 
   # construct the matrices
-  A <- diag(sigma^3)
-  B <- diag(sigma)
+  A <- diag(sigma.hat^3)
+  B <- diag(sigma.hat)
   p <- 1
   q <- 2
 
   # return the integral
   invisible(capture.output(
-    val <- 1/K*(sum(sigma) + (K - 2) /
+    val <- 1/K*(sum(sigma.hat) + (K - 2) /
                   gamma(q)*(pracma::quadinf(integrand, xa = 0, xb = Inf)$Q))))
 
   return(val)
@@ -70,24 +62,25 @@ calc.js.risk <- function(sigma, mu)
 # calculate Bock estimator risk
 ############################
 
-calc.bock.risk <- function(sigma, mu) {
-
+calc.bock.risk <- function(tau.hat, Sigma.hat)
+{
   # integrand function
   integrand <- function(t) {
-    (1 + 2*t)^(-K/2) * exp(-t/(1 + 2*t) * effect_scaled) *
-      ((p_tilde + 2) * t * (trSigma/(1 + 2*t) + (t(mu) %*% mu)/(1 + 2*t)^2) -
+    (1 + 2 * t)^(-K / 2) * exp(-t/(1 + 2 * t) * effect.scaled) *
+      ((p.tilde + 2) * t *
+       (trSigma/(1 + 2 * t) + (t(tau.hat) %*% tau.hat)/(1 + 2 * t)^2) -
         2 * trSigma)
   }
 
   # compute preliminaries
-  K <- length(mu)
-  trSigma <- sum(diag(sigma))
-  p_tilde <- trSigma/max(eigen(sigma)$values)
-  effect_scaled <- t(mu) %*% solve(sigma) %*% mu
+  K <- length(tau.hat)
+  trSigma <- sum(diag(Sigma.hat))
+  p.tilde <- trSigma/max(eigen(Sigma.hat)$values)
+  effect.scaled <- t(tau.hat) %*% solve(Sigma.hat) %*% tau.hat
 
   # return the integral
   invisible(capture.output(
-    val <- 1/K*(sum(diag(sigma)) + (p_tilde - 2)*
+    val <- 1 / K * (sum(diag(Sigma.hat)) + (p.tilde - 2) *
                   (pracma::quadinf(integrand, xa = 0, xb = Inf)$Q))))
 
   return(val)

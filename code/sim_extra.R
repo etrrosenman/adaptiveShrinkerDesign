@@ -319,6 +319,29 @@ run.one.experiment.tau <- function(
   return(tau.experiment.results)
 }
 
+############################
+# Estimate Rosenman JS estimator
+############################
+
+# if given Yobs and W
+est.tau.rosenman.js.wrapper <- function(Yobs, W, pos.part = TRUE)
+{
+  # naive difference in means estimator
+  K <- length(table(W)) - 1
+  mu.hat <- purrr::map_dbl(0:K, ~mean(Yobs[W == .x]))
+  tau.hat.dm <- est.tau.dm(mu.hat)
+
+  # variance estimates
+  v.hat <- purrr::map_dbl(0:K, ~var(Yobs[W == .x]))
+  n.k <- purrr::map_dbl(0:K, ~sum(W == .x))
+  sigma2.hat.dm <- v.hat[2:(K + 1)] / n.k[2:(K + 1)] +
+    v.hat[1] / n.k[1]
+
+  tau.hat.js <- est.tau.rosenman.js(tau.hat.dm, sigma2.hat.dm,
+                                    pos.part = pos.part)
+
+  return(tau.hat.js)
+}
 
 
 

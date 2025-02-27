@@ -208,14 +208,14 @@ Rcpp::List integrateFGH(const double& lower, const double& upper, NumericVector 
 }
 
 // [[Rcpp::export]]
-double calc_bock_risk(const arma::mat& sigma, const arma::vec& mu) {
+double calc_bock_risk(const arma::vec& mu, const arma::mat& Sigma) {
   int K = mu.n_elem;
-  double trSigma = arma::trace(sigma);
+  double trSigma = arma::trace(Sigma);
   arma::vec eigval;
   arma::mat eigvec;
-  arma::eig_sym(eigval, eigvec, sigma);
+  arma::eig_sym(eigval, eigvec, Sigma);
   double p_tilde = trSigma / eigval.max();
-  double effect_scaled = as_scalar(mu.t() * arma::solve(sigma, mu));
+  double effect_scaled = as_scalar(mu.t() * arma::solve(Sigma, mu));
 
   // Define the integrand function
   auto integrand = [&](double t) -> double {
