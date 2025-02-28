@@ -11,9 +11,10 @@ library(purrr)
 library(simhelpers)
 library(tidyverse)
 
+source(here::here("R", "sim_functions.R"))
 source(here::here("R", "sim_helpers.R"))
-# source(here::here("R", "sim_plots.R"))
 source(here::here("R", "sim_helpers_js.R"))
+source(here::here("R", "sim_plots.R"))
 
 ##################################################
 # Setup
@@ -28,7 +29,7 @@ K <- 4
 # total treatments = K + 1
 
 # number of units in each arm
-n.k <- 100
+n.k <- 200
 # number of units in each simulation
 N <- n.k * (K + 1)
 
@@ -40,77 +41,26 @@ b1 <- 20
 # mean of control group
 mu0 <- 0
 
-##################################################
-# Setup
-# DGP parameters part 2
-# different treatment effect cases
-##################################################
-
-# CASE 1:
-# only one non-zero effect
-# non-zero effect:
-#   - has high variance
-#   - is large
-
-# CASE 2:
-# only one non-zero effect
-# non-zero effect:
-#   - has high variance
-#   - is small
-
-# CASE 3:
-# only one non-zero effect
-# non-zero effect:
-#   - has low variance
-#   - is large
-
-# CASE 4:
-# only one non-zero effect
-# non-zero effect:
-#   - has low variance
-#   - is small
-
-# treatment effects vector tau
-tau.list <- list(
-  case1 = c(5, rep(0, K - 1)),
-  case2 = c(0.5, rep(0, K - 1)),
-  case3 = c(5, rep(0, K - 1)),
-  case4 = c(0.5, rep(0, K - 1))
-)
-# covariance of arms
-Sigma.list <- list(
-  case1 = diag(c(10, rep(1, K))),
-  case2 = diag(c(10, rep(1, K))),
-  case3 = diag(c(0.1, rep(1, K))),
-  case4 = diag(c(0.1, rep(1, K)))
-)
-
-case <- 1
-
 # true treatment effect
-tau <- tau.list[[case]]
+tau <- rep(2, K)
 
 # covariance matrix of estimated treatment effects
-Sigma <- Sigma.list[[case]]
+Omega <- diag(c(10, rep(1, K)))
 
 
 ##################################################
 # Simulate and plot
 ##################################################
 
-# generate simulated data
-sim.data <- gen.data.rm(N, mu0, tau, Sigma, b1, riskFunction = calc.js.risk)
+set.seed(022825)
 
-# plot path over time
-plot.data <- sim.data %>%
-  dplyr::select(id, risk.dm, risk.js) %>%
-  pivot_longer(!id, names_to = "risk.type", values_to = "risk") %>%
-  # remove burn-in
-  filter(id > 100)
+exp.data <- run.experiment(N, mu0, tau, Omega, b1,
+                           riskFunction = calc.bock.risk)
 
-risk.path.plot <-
-  ggplot(plot.data, aes(x = id, y = risk,
-                        colour = risk.type)) +
-  geom_line()
 
-print(risk.path.plot)
+mse.path.plot <- gen.mse.path.plot(exp.data)
+
+print(mse.path.plot)
+
+# ggplot(sim.data, aes(x = id, y = W)) +
+#   geom_point()

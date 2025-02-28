@@ -364,4 +364,86 @@ tr.Sigma <- sigma.hat.dm %>%
 
 
 
+test_that("Compare Sigma hat to vcov", {
 
+  N <- 40
+  K <- 3
+  ss <- rep(10, K + 1)
+  mu <- c(1, 3, 4, 5)
+  Sigma <- diag(rep(2, K + 1))
+  Y <- mvrnorm(n = N, mu = mu, Sigma = Sigma)
+
+  # generate treatment assignment
+  ind <- NULL
+  for (k in 0:K) { ind <- c(ind, rep(k, ss[k + 1])) }
+  W <- sample(ind)
+
+  # generate Yobs
+  Yobs <- NULL
+  for (i in 1:N) { Yobs[i] <- Y[i, W[i] + 1] }
+
+  mu.hat <- purrr::map_dbl(0:K, ~mean(Yobs[W == .x]))
+  V.hat <- purrr::map_dbl(0:K, ~var(Yobs[W == .x]))
+
+  # data frame
+  Yobs.matrix <- matrix(
+    c(Yobs[W == 0], Yobs[W == 1], Yobs[W == 2], Yobs[W == 3]),
+    byrow = FALSE, nrow = 10, ncol = K + 1
+  )
+
+
+
+
+
+  vals <- calc.tau.Sigma(ss, mu.hat, V.hat)
+  vals$Sigma.hat
+
+  Yobs.est <- cov(vals$tau.hat)
+
+})
+
+
+##################################################
+# Setup
+# DGP parameters part 2
+# different treatment effect cases
+##################################################
+
+# CASE 1:
+# only one non-zero effect
+# non-zero effect:
+#   - has high variance
+#   - is large
+
+# CASE 2:
+# only one non-zero effect
+# non-zero effect:
+#   - has high variance
+#   - is small
+
+# CASE 3:
+# only one non-zero effect
+# non-zero effect:
+#   - has low variance
+#   - is large
+
+# CASE 4:
+# only one non-zero effect
+# non-zero effect:
+#   - has low variance
+#   - is small
+
+# treatment effects vector tau
+tau.list <- list(
+  case1 = c(5, rep(0, K - 1)),
+  case2 = c(0.5, rep(0, K - 1)),
+  case3 = c(5, rep(0, K - 1)),
+  case4 = c(0.5, rep(0, K - 1))
+)
+# covariance of arms
+Sigma.list <- list(
+  case1 = diag(c(10, rep(1, K))),
+  case2 = diag(c(10, rep(1, K))),
+  case3 = diag(c(0.1, rep(1, K))),
+  case4 = diag(c(0.1, rep(1, K)))
+)

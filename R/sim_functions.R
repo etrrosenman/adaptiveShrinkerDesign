@@ -1,0 +1,230 @@
+############################
+# run experiment with one set of potential outcomes
+############################
+
+run.experiment <- function(
+    N, mu0, tau, Sigma, b1,
+    riskFunction = calc.bock.risk
+)
+{
+  Y <- gen.potential.outcomes(N, mu0, tau, Sigma)
+
+  # sequential experiment
+  out.sim.rm <- run.rm(Y, b1, riskFunction = riskFunction)
+  out.mse.rm <- evaluate.sim(
+    tau, out.sim.rm$tau.hat.dm.list, out.sim.rm$Sigma.hat.dm.list
+  )
+  sim.data.rm        <- out.sim.rm$sim.data
+  sim.data.rm$mse.dm <- out.mse.rm$mse.dm
+  sim.data.rm$mse.js <- out.mse.rm$mse.js
+
+  # non-sequential experiment
+  out.sim.cr <- run.cr(Y)
+  out.mse.cr <- evaluate.sim(
+    tau, out.sim.cr$tau.hat.dm.list, out.sim.cr$Sigma.hat.dm.list
+  )
+  sim.data.cr        <- out.sim.cr$sim.data
+  sim.data.cr$mse.dm <- out.mse.cr$mse.dm
+  sim.data.cr$mse.js <- out.mse.cr$mse.js
+
+  exp.data <- sim.data.rm %>%
+    inner_join(sim.data.cr, by = "id",
+               suffix = c(".rm", ".cr"))
+
+  return(exp.data)
+}
+
+############################
+# Generate potential outcomes
+############################
+
+gen.potential.outcomes <- function(N, mu0, tau, Omega)
+{
+  # generate true potential outcomes
+  K  <- nrow(Omega) - 1
+  mu <- c(mu0, mu0 + tau)
+  Y <- mvrnorm(n = N, mu = mu, Sigma = Omega)
+
+  return(Y)
+}
+
+############################
+# Sequential risk minimization (rm) approach
+############################
+
+run.rm <- function(Y, b1, riskFunction = calc.js.risk)
+{
+  # debug
+  # riskFunction = calc.js.risk
+  # riskFunction = calc.bock.risk
+
+  K <- ncol(Y) - 1
+  N <- nrow(Y)
+
+  # store treatment assignment and Yobs
+  W    <- NULL
+  Yobs <- NULL
+
+  # for fast computation of means and variances
+  running.sums         <- rep(0, K + 1)
+  running.square.sums  <- rep(0, K + 1)
+  running.sample.sizes <- rep(0, K + 1)
+
+  # save out running results
+  tau.hat.dm.list <- list()
+  Sigma.hat.dm.list <- list()
+
+  # NOTE: for loop to be replaced if too slow
+  for (i in 1:N)
+  {
+    # print progress
+    if (i %% 100 == 0)
+    {
+      system(sprintf('echo "Progress: %s out of %s"', i, N))
+    }
+
+    # calculate current estimates of mean and variance
+    mu.hat <- running.sums / running.sample.sizes
+
+    # estimate variance components
+    V.hat <- running.square.sums / running.sample.sizes - mu.hat^2
+
+    if (i <= b1)
+    {
+      W[i] <- i %% (K + 1)
+    } else
+    {
+      # estimate the projected risk for each arm
+      projected.risk.function <- function(k)
+      {
+        ss <- running.sample.sizes
+        ss[k + 1] <- ss[k + 1] + 1
+        return(calc.risk.wrapper(ss, mu.hat, V.hat,
+                                 riskFunction = riskFunction))
+      }
+      risks <- purrr::map_dbl(0:K, ~projected.risk.function(.x))
+
+      # select the treatment assignment
+      W[i] <- which.min(risks) - 1
+    }
+
+    # record observed outcome
+    Yobs[i] <- Y[i, W[i] + 1]
+
+    # save out the values in order to calculate risk later
+    vals <- calc.tau.Sigma(running.sample.sizes, mu.hat, V.hat)
+    tau.hat.dm.list[[i]] <- vals$tau.hat
+    Sigma.hat.dm.list[[i]] <- vals$Sigma.hat
+
+    # update all the running data
+    running.sums[W[i] + 1] <- running.sums[W[i] + 1] + Yobs[i]
+    running.square.sums[W[i] + 1] <- running.square.sums[W[i] + 1] + Yobs[i]^2
+    running.sample.sizes[W[i] + 1] <- running.sample.sizes[W[i] + 1] + 1
+  }
+
+  # save final data
+  sim.data <- tibble(
+    id = 1:N,
+    W = W,
+    Yobs = Yobs
+  )
+
+  return(list(sim.data = sim.data,
+              tau.hat.dm.list = tau.hat.dm.list,
+              Sigma.hat.dm.list = Sigma.hat.dm.list))
+}
+
+
+
+############################
+# Complete randomization (cr) approach
+############################
+
+run.cr <- function(Y)
+{
+
+  K <- ncol(Y) - 1
+  N <- nrow(Y)
+
+  # store treatment assignment and Yobs
+  W    <- NULL
+  Yobs <- NULL
+
+  # for fast computation of means and variances
+  running.sums         <- rep(0, K + 1)
+  running.square.sums  <- rep(0, K + 1)
+  running.sample.sizes <- rep(0, K + 1)
+
+  # save out running results
+  tau.hat.dm.list <- list()
+  Sigma.hat.dm.list <- list()
+
+  # NOTE: for loop to be replaced if too slow
+  for (i in 1:N)
+  {
+    # print progress
+    if (i %% 100 == 0)
+    {
+      system(sprintf('echo "Progress: %s out of %s"', i, N))
+    }
+
+    # calculate current estimates of mean and variance
+    mu.hat <- running.sums / running.sample.sizes
+
+    # estimate variance components
+    V.hat <- running.square.sums / running.sample.sizes - mu.hat^2
+
+    # assign treatment
+    W[i] <- i %% (K + 1)
+
+    # record observed outcome
+    Yobs[i] <- Y[i, W[i] + 1]
+
+    # save out the values in order to calculate risk later
+    vals <- calc.tau.Sigma(running.sample.sizes, mu.hat, V.hat)
+    tau.hat.dm.list[[i]] <- vals$tau.hat
+    Sigma.hat.dm.list[[i]] <- vals$Sigma.hat
+
+    # update all the running data
+    running.sums[W[i] + 1] <- running.sums[W[i] + 1] + Yobs[i]
+    running.square.sums[W[i] + 1] <- running.square.sums[W[i] + 1] + Yobs[i]^2
+    running.sample.sizes[W[i] + 1] <- running.sample.sizes[W[i] + 1] + 1
+  }
+
+
+  # save final data
+  sim.data <- tibble(
+    id = 1:N,
+    W = W,
+    Yobs = Yobs
+  )
+
+  return(list(sim.data = sim.data,
+              tau.hat.dm.list = tau.hat.dm.list,
+              Sigma.hat.dm.list = Sigma.hat.dm.list))
+}
+
+
+############################
+# evaluate simulation by calculating the true MSE
+############################
+
+evaluate.sim <- function(tau, tau.hat.dm.list, Sigma.hat.dm.list)
+{
+  # calculate the true risk for difference in means
+  tau.hat.dm.mse <- evaluate.mse(tau.hat.dm.list, tau)
+  # take the sum of each row to get compound risk
+  tau.hat.dm.compound.mse <- rowSums(tau.hat.dm.mse)
+
+  # same for JS estimator
+  tau.hat.js.list <- map2(
+    tau.hat.dm.list,
+    Sigma.hat.dm.list,
+    ~est.delta.b(tau.hat.dm = .x, Sigma.hat.dm = .y)
+  )
+  tau.hat.js.mse <- evaluate.mse(tau.hat.js.list, tau)
+  tau.hat.js.compound.mse <- rowSums(tau.hat.js.mse)
+
+  return(list(mse.dm = tau.hat.dm.compound.mse,
+              mse.js = tau.hat.js.compound.mse))
+}
