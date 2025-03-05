@@ -3,11 +3,14 @@
 ############################
 
 run.experiment <- function(
-    N, mu0, tau, Sigma, b1,
+    N, mu0, tau, Omega, b1,
     riskFunction = calc.bock.risk
 )
 {
-  Y <- gen.potential.outcomes(N, mu0, tau, Sigma)
+  # debug
+  # riskFunction = calc.bock.risk
+
+  Y <- gen.potential.outcomes(N, mu0, tau, Omega)
 
   # sequential experiment
   out.sim.rm <- run.rm(Y, b1, riskFunction = riskFunction)
