@@ -67,20 +67,68 @@ test_that("Bock estimator", {
 
 })
 
+test_that("generate potential outcomes", {
+
+  set.seed(3)
+
+  K <- 10
+  n.k <- 20
+  N <- n.k * (K + 1)
+  mu0 <- 0
+
+  Omega <- diag(c((K + 1):1))
+  tau <- c(rep(10, 5), rep(2, 5))
+
+  Y <- gen.potential.outcomes(N, mu0, tau, Omega)
+
+  cov.Y <- cov(Y)
+
+  off.diag <- cov.Y[lower.tri(cov.Y)]
+
+  # diagonals
+  expect_equal(round(diag(cov.Y)), diag(Omega), tol = 1)
+  # off-diagonals
+  expect_equal(round(mean(off.diag)), 0)
+})
 
 
-# test_that("est.tau.rosenman.js", {
-#
-#   tau.hat.dm <- c(3, 5, 7)
-#   sigma2.hat.dm <- c(3, 6, 8)
-#   pos.part <- TRUE
-#
-#   tau.hat.js <- est.tau.rosenman.js(tau.hat.dm, sigma2.hat.dm,
-#                                     pos.part = pos.part)
-#
-#
-#   mu.hat <- c(3, 5, 7, 9)
-#   tau.hat <- est.tau.dm(mu.hat)
-#
-#   expect_equal(tau.hat, c(2, 4, 6))
-# })
+
+test_that("one case when p tilde is greater than 2", {
+
+  K <- 5
+  n.k <- 20
+  N <- n.k * (K + 1)
+  mu0 <- 0
+
+  # setting: control arm variance is small compared
+  # to the rest of the arms
+  Omega <- diag(c(1, rep(10, 5)))
+  Sigma <- diag(c(4, 4, 3, 3, 3))
+  tau <- rep(2, K)
+  Y <- gen.potential.outcomes(N, mu0, tau, Omega)
+
+  # obs
+  W    <- NULL
+  Yobs <- NULL
+  for (i in 1:N)
+  {
+    W[i] <- i %% (K + 1)
+    Yobs[i] <- Y[i, W[i] + 1]
+  }
+
+  mu.hat <- purrr::map_dbl(0:K, ~mean(Yobs[W == .x]))
+  V.hat <- purrr::map_dbl(0:K, ~var(Yobs[W == .x]))
+  ss <- table(W)
+
+  vals <- calc.tau.Sigma(ss, mu.hat, V.hat)
+
+  tau.hat <- vals$tau.hat
+  Sigma.hat <- vals$Sigma.hat
+
+  # compute preliminaries
+  trSigma <- sum(diag(Sigma.hat))
+  lambda.max <- max(eigen(Sigma.hat)$values)
+  p.tilde <- trSigma / lambda.max
+
+  expect_gt(p_tilde, 2)
+})

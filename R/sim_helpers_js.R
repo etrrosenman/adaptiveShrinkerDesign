@@ -7,7 +7,6 @@
 calc.risk.wrapper <- function(ss, mu.hat, V.hat,
                               riskFunction = calc.js.risk)
 {
-
   vals <- calc.tau.Sigma(ss, mu.hat, V.hat)
   risk <- riskFunction(vals$tau.hat, vals$Sigma.hat)
   return(risk)

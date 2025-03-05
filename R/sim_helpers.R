@@ -47,7 +47,7 @@ est.tau.rosenman.js <- function(tau.hat.dm, sigma2.hat.dm, pos.part = TRUE)
 ############################
 
 # if we already know tau.hat, Sigma.hat for naive difference in means
-est.delta.b <- function(tau.hat.dm, Sigma.hat.dm)
+est.delta.b <- function(tau.hat.dm, Sigma.hat.dm, pos.part = TRUE)
 {
   # check we are in a reasonable setting
   # with a well-defined covariance matrix
@@ -61,8 +61,16 @@ est.delta.b <- function(tau.hat.dm, Sigma.hat.dm)
     lambda.max <- max(eigen(Sigma.hat.dm)$values)
     p.tilde <- tr.Sigma/lambda.max
     effect.scaled <- c(t(tau.hat.dm) %*% solve(Sigma.hat.dm) %*% tau.hat.dm)
+    print(tr.Sigma > 2 * lambda.max)
+    raw.shrinkage.factor <- 1 - ( (p.tilde - 2) / effect.scaled )
 
-    shrinkage.factor <- 1 - ( (p.tilde - 2) / effect.scaled )
+    # positive part
+    if (pos.part) {
+      shrinkage.factor <- pmax(raw.shrinkage.factor, 0)
+    } else {
+      shrinkage.factor <- raw.shrinkage.factor
+    }
+
     delta.b <- shrinkage.factor * tau.hat.dm
   } else
   {
@@ -111,17 +119,68 @@ calc.tau.Sigma <- function(ss, mu.hat, V.hat)
 
 
 # generate a Sigma that fits the conditions
-
-gen.Omega <- function()
+gen.Sigma <- function(K)
 {
-  eigenvec1 <- c(1, -2, 1)
-  eigenvec2 <- c(2, 1, 0)
-  eigenvec3 <- c(-1, 2, 5)
 
-  eigenvals <- c(8, 6, 4)
+  eigenvecs <- NULL
+  for (k in 1:K)
+  {
+    eigenvec.k <- rep(0, K)
+    eigenvec.k[k] <- 1
+    eigenvecs <- cbind(eigenvecs, eigenvec.k)
+  }
+  # eigenvec1 <- c(1, -2, 1)
+  # eigenvec2 <- c(2, 1, 0)
+  # eigenvec3 <- c(-1, 2, 5)
 
-  Q <- matrix(c(eigenvec1, eigenvec2, eigenvec3),
-              byrow = FALSE, ncol = 3, nrow = 3)
+  eigenvals <- sort(purrr::map_dbl(K:1, ~rpois(1, lambda = .x)),
+                    decreasing = TRUE)
+  lambda.max <- max(eigenvals)
+  check <- sum(eigenvals) > 2 * lambda.max
+  if (!check)
+  {
+    stop("Eigenvals do not meet condition.")
+  }
+
+  Q <- matrix(eigenvecs,
+              byrow = FALSE, ncol = K, nrow = K)
+  Lambda <- diag(eigenvals)
+
+  A <- Q %*% Lambda %*% solve(Q)
+
+  return(A)
+}
+
+
+
+
+# generate a Sigma that fits the conditions
+gen.Omega <- function(K)
+{
+
+  eigenvecs <- NULL
+  for (k in 1:(K + 1))
+  {
+    eigenvec.k <- rep(0, K + 1)
+    eigenvec.k[k] <- 1
+    eigenvecs <- cbind(eigenvecs, eigenvec.k)
+  }
+
+  eigenvals <- sort(
+    purrr::map_dbl(K:1, ~rpois(1, lambda = round(.x))),
+    decreasing = TRUE
+  )
+  # add in a nice small eigenvalue for the control arm
+  eigenvals <- c(1, eigenvals)
+  lambda.max <- max(eigenvals)
+  check <- sum(eigenvals) > 2 * lambda.max
+  if (!check)
+  {
+    stop("Eigenvals do not meet condition.")
+  }
+
+  Q <- matrix(eigenvecs,
+              byrow = FALSE, ncol = K + 1, nrow = K + 1)
   Lambda <- diag(eigenvals)
 
   A <- Q %*% Lambda %*% solve(Q)
