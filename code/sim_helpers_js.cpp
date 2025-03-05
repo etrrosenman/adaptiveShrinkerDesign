@@ -232,3 +232,63 @@ double calc_bock_risk(const arma::vec& mu, const arma::mat& Sigma) {
 
   return val;
 }
+
+// Function to be integrated
+class Integrand : public Func {
+private:
+  double trSigma;
+  mat A, B, V;
+  vec xi;
+  vec D;
+  int K;
+
+public:
+  Integrand(double trSigma_, mat A_, mat B_, mat V_, vec xi_, vec D_, int K_)
+    : trSigma(trSigma_), A(A_), B(B_), V(V_), xi(xi_), D(D_), K(K_) {}
+
+  double operator()(const double& t) const {
+    mat Id = eye<mat>(K, K);
+    mat term = Id + 2 * t * B;
+    mat inv_term = inv(term);
+
+    double f_t = 1.0 / sqrt(det(term));
+    double g_t = exp(0.5 * as_scalar(trans(xi) * inv_term * xi) - 0.5 * as_scalar(trans(xi) * xi));
+
+    mat L = inv(V * sqrt(diagmat(Id + 2 * t * diagmat(D))) * trans(V));
+    mat R = trans(L) * A * L;
+    vec xi_tilde = trans(L) * xi;
+
+    double h_t = trace(R) + as_scalar(trans(xi_tilde) * R * xi_tilde);
+
+    return 4 * f_t * g_t * h_t * t - trSigma * f_t * g_t;
+  }
+};
+
+// [[Rcpp::export]]
+double calc_stein_min_risk(const arma::vec& tau_hat, const arma::mat& Sigma_hat) {
+  int K = tau_hat.n_elem;
+
+  // Compute xi
+  mat Sigma_sqrt_inv = inv(sqrtmat_sympd(Sigma_hat));
+  vec xi = Sigma_sqrt_inv * tau_hat;
+
+  // Compute matrices
+  mat A = trans(Sigma_hat) * Sigma_hat;
+  mat B = Sigma_hat;
+  double trSigma = trace(Sigma_hat);
+
+  // Eigen decomposition
+  cx_vec eigval;
+  cx_mat eigvec;
+  eig_gen(eigval, eigvec, B);
+  vec D = real(eigval);
+  mat V = real(eigvec);
+
+  // Perform integration
+  Integrand integrand(trSigma, A, B, V, xi, D, K);
+  double err_est;
+  int err_code;
+  double integral = integrate(integrand, 0.0, std::numeric_limits<double>::infinity(), err_est, err_code);
+
+  return (1.0 / K) * (trSigma + trSigma * integral);
+}

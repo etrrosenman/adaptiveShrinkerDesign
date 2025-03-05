@@ -85,3 +85,50 @@ calc.bock.risk <- function(tau.hat, Sigma.hat)
   return(val)
 }
 
+############################
+# calculate Stein-minimizer risk
+############################
+
+calc.stein.min.risk <- function(tau.hat, Sigma.hat)
+{
+
+  # component functions
+  f <- function(t) {
+    det(diag(K) + 2 * t * B)^(-1/2)
+  }
+  g <- function(t) {
+    exp(t(xi) %*% solve(diag(K) + 2 * t * B) %*% xi/2 - t(xi) %*% xi/2)
+  }
+  h <- function(t) {
+    L <- solve(V %*% sqrt(diag(K) + 2 * t * D) %*% t(V))
+    R <- t(L) %*% A %*% L
+    xi_tilde <- t(L) %*% xi
+
+    sum(diag(R)) + t(xi_tilde) %*% R %*% xi_tilde
+  }
+
+  # integrand function
+  integrand <- function(t) {
+    4 * f(t) * g(t) * h(t) * t - trSigma * f(t) * g(t)
+  }
+
+  # compute preliminaries
+  xi <- solve(sqrtm(Sigma.hat)) %*% tau.hat
+  K <- length(xi)
+
+  # construct the matrices
+  A <- t(Sigma.hat) %*% Sigma.hat
+  B <- Sigma.hat
+  trSigma <- sum(diag(Sigma.hat))
+
+  # precompute useful values for matrix square root
+  V <- eigen(B)$vectors
+  D <- diag(eigen(B)$values)
+
+  # return the integral
+  invisible(capture.output(
+    val <- 1/K*(trSigma +
+                  trSigma*(pracma::quadinf(integrand, xa = 0, xb = Inf)$Q))))
+
+  return(val)
+}
