@@ -54,3 +54,5 @@ tr + 4 * tr * empiricalAvgs2[1] - tr^2 * empiricalAvgs2[2]
 
 
 K * calc.stein.min.risk(mu, Sigma)
+K * calc_stein_min_risk(mu, Sigma)
+

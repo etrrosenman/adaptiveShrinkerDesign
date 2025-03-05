@@ -100,7 +100,7 @@ calc.stein.min.risk <- function(tau.hat, Sigma.hat)
     exp(t(xi) %*% solve(diag(K) + 2 * t * B) %*% xi/2 - t(xi) %*% xi/2)
   }
   h <- function(t) {
-    L <- solve(sqrtm(diag(K) + 2 * t * B))
+    L <- solve(V %*% sqrt(diag(K) + 2 * t * D) %*% t(V))
     R <- t(L) %*% A %*% L
     xi_tilde <- t(L) %*% xi
 
@@ -120,6 +120,10 @@ calc.stein.min.risk <- function(tau.hat, Sigma.hat)
   A <- t(Sigma.hat) %*% Sigma.hat
   B <- Sigma.hat
   trSigma <- sum(diag(Sigma.hat))
+
+  # precompute useful values for matrix square root
+  V <- eigen(B)$vectors
+  D <- diag(eigen(B)$values)
 
   # return the integral
   invisible(capture.output(

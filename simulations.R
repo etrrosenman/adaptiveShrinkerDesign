@@ -10,11 +10,13 @@ library(patchwork)
 library(purrr)
 library(simhelpers)
 library(tidyverse)
+library(Rcpp)
 
 source(here::here("R", "sim_functions.R"))
 source(here::here("R", "sim_helpers.R"))
 source(here::here("R", "sim_helpers_js.R"))
 source(here::here("R", "sim_plots.R"))
+sourceCpp("code/sim_helpers_js.cpp")
 
 ##################################################
 # Setup
@@ -55,8 +57,7 @@ Omega <- diag(c(10, rep(1, K)))
 set.seed(022825)
 
 exp.data <- run.experiment(N, mu0, tau, Omega, b1,
-                           riskFunction = calc.bock.risk)
-
+                           riskFunction = calc_bock_risk)
 
 mse.path.plot <- gen.mse.path.plot(exp.data)
 
