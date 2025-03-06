@@ -59,7 +59,11 @@ est.delta.b <- function(tau.hat.dm, Sigma.hat.dm, pos.part = TRUE)
   check2 <- sum(is.nan(Sigma.hat.dm)) == 0
   check3 <- all(diag(Sigma.hat.dm) > 0)
 
-  if (check1 & check2 & check3)
+  # check if it is invertible
+  out <- tryCatch(solve(Sigma.hat.dm), error = function(e) e)
+  check4 <- !any(class(out) == "error")
+
+  if (check1 & check2 & check3 & check4)
   {
     tr.Sigma <- sum(diag(Sigma.hat.dm))
     lambda.max <- max(eigen(Sigma.hat.dm)$values)

@@ -7,10 +7,14 @@
 # run simulation given a set of potential outcomes
 ############################
 
-run.sim <- function(sim.id, Y, b1, riskFunction)
+run.sim <- function(sim.id, N, mu0, tau, Omega, b1, riskFunction,
+                    print.progress = TRUE)
 {
+
+  Y <- gen.potential.outcomes(N, mu0, tau, Omega)
+
   # sequential experiment
-  out.sim.rm <- run.rm(Y, b1, riskFunction = riskFunction)
+  out.sim.rm <- run.rm(Y, b1, riskFunction, print.progress)
   out.mse.rm <- evaluate.sim(
     tau, out.sim.rm$tau.hat.dm.list, out.sim.rm$Sigma.hat.dm.list
   )
@@ -19,7 +23,7 @@ run.sim <- function(sim.id, Y, b1, riskFunction)
   sim.data.rm$mse.js <- out.mse.rm$mse.js
 
   # completely randomized experiment
-  out.sim.cr <- run.cr(Y)
+  out.sim.cr <- run.cr(Y, print.progress)
   out.mse.cr <- evaluate.sim(
     tau, out.sim.cr$tau.hat.dm.list, out.sim.cr$Sigma.hat.dm.list
   )
@@ -42,19 +46,18 @@ run.sim <- function(sim.id, Y, b1, riskFunction)
 
 run.experiment <- function(
     N, mu0, tau, Omega, b1, n.sims,
-    riskFunction = calc.bock.risk
+    riskFunction = calc.bock.risk,
+    print.progress = TRUE
 )
 {
   # debug
   # riskFunction = calc.bock.risk
   # riskFunction = calc_bock_risk
 
-  Y <- gen.potential.outcomes(N, mu0, tau, Omega)
-
   # run across all simulations
   exp.results <- purrr::map(
     1:n.sims,
-    ~run.sim(.x, Y, b1, riskFunction),
+    ~run.sim(.x, N, mu0, tau, Omega, b1, riskFunction, print.progress),
     .progress = TRUE
   ) %>%
   list_rbind()
@@ -80,7 +83,8 @@ gen.potential.outcomes <- function(N, mu0, tau, Omega)
 # Sequential risk minimization (rm) approach
 ############################
 
-run.rm <- function(Y, b1, riskFunction = calc.js.risk)
+run.rm <- function(Y, b1, riskFunction = calc.js.risk,
+                   print.progress = TRUE)
 {
   # debug
   # riskFunction = calc.js.risk
@@ -106,10 +110,14 @@ run.rm <- function(Y, b1, riskFunction = calc.js.risk)
   for (i in 1:N)
   {
     # print progress
-    if (i %% 100 == 0)
+    if (print.progress)
     {
-      system(sprintf('echo "Progress: %s out of %s"', i, N))
+      if (i %% 100 == 0)
+      {
+        system(sprintf('echo "Progress: %s out of %s"', i, N))
+      }
     }
+
 
     # calculate current estimates of mean and variance
     mu.hat <- running.sums / running.sample.sizes
@@ -119,7 +127,11 @@ run.rm <- function(Y, b1, riskFunction = calc.js.risk)
 
     if (i <= b1)
     {
+      # rotate through arms in a fixed manner
       W[i] <- i %% (K + 1)
+
+      # actual randomization
+      # W[i] <- sample(0:K, 1)
     } else
     {
       # estimate the projected risk for each arm
@@ -168,9 +180,9 @@ run.rm <- function(Y, b1, riskFunction = calc.js.risk)
 # Complete randomization (cr) approach
 ############################
 
-run.cr <- function(Y)
+run.cr <- function(Y, print.progress = TRUE)
 {
-
+  # useful quantities
   K <- ncol(Y) - 1
   N <- nrow(Y)
 
@@ -191,9 +203,12 @@ run.cr <- function(Y)
   for (i in 1:N)
   {
     # print progress
-    if (i %% 100 == 0)
+    if (print.progress)
     {
-      system(sprintf('echo "Progress: %s out of %s"', i, N))
+      if (i %% 100 == 0)
+      {
+        system(sprintf('echo "Progress: %s out of %s"', i, N))
+      }
     }
 
     # calculate current estimates of mean and variance
@@ -202,8 +217,11 @@ run.cr <- function(Y)
     # estimate variance components
     V.hat <- running.square.sums / running.sample.sizes - mu.hat^2
 
-    # assign treatment
+    # assign treatment in a fixed way
     W[i] <- i %% (K + 1)
+
+    # assign treatment randomly
+    # W[i] <- sample(0:K, 1)
 
     # record observed outcome
     Yobs[i] <- Y[i, W[i] + 1]
@@ -239,6 +257,10 @@ run.cr <- function(Y)
 
 evaluate.sim <- function(tau, tau.hat.dm.list, Sigma.hat.dm.list)
 {
+  # debug
+  # tau.hat.dm.list <- out.sim.rm$tau.hat.dm.list
+  # Sigma.hat.dm.list <- out.sim.rm$Sigma.hat.dm.list
+
   # calculate the true risk for difference in means
   tau.hat.dm.mse <- evaluate.mse(tau.hat.dm.list, tau)
   # take the sum of each row to get compound risk

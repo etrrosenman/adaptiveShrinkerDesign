@@ -3,7 +3,7 @@
 ##################################################################
 
 ############################
-# plot a trajectory
+# plot a single trajectory
 ############################
 
 # burn.in = only plot values after the burn-in period
