@@ -1,3 +1,6 @@
+library(testthat)
+library(MASS)
+
 test_that("est.tau.dm", {
 
   # estimated difference in means
@@ -34,7 +37,7 @@ test_that("construction of Sigma", {
   V.ctrl <- V.hat[1] / ss[1]
   # diagonals: variance of non-control arms
   diag <- diag(V.hat[-1] / ss[-1])
-  # everything else
+  # diagonals + off-diagonals
   V.ctrl.matrix <- matrix(V.ctrl, ncol = K, nrow = K)
   # construct final Sigma matrix
   Sigma.hat <- V.ctrl.matrix + diag
@@ -132,3 +135,10 @@ test_that("one case when p tilde is greater than 2", {
 
   expect_gt(p_tilde, 2)
 })
+
+
+# TODO
+# all risk functions
+# Rcpp versions match R version
+# homoskedastic diagonal matrix: ptilde should be K
+# MSE calculation

@@ -1,9 +1,16 @@
+##################################################################
+# plots
+##################################################################
 
-gen.mse.path.plot <- function(exp.data, burn.in = 100)
+############################
+# plot a trajectory
+############################
+
+# burn.in = only plot values after the burn-in period
+gen.mse.path.plot <- function(plot.data, burn.in = 100)
 {
   # plot path over time
-  plot.data <- exp.data %>%
-    dplyr::select(id, starts_with("mse")) %>%
+  plot.data <- plot.data %>%
     pivot_longer(!id,
                  names_to = "type",
                  values_to = "mse") %>%
@@ -17,11 +24,29 @@ gen.mse.path.plot <- function(exp.data, burn.in = 100)
   mse.path.plot <-
     ggplot(plot.data, aes(x = id, y = mse,
                           colour = estimator, linetype = assignment)) +
-    geom_line()
+    geom_line() +
+    ggtitle("MSE trajectory") +
+    xlab("ID") + ylab("MSE")
 
   return(mse.path.plot)
 }
 
+############################
+# calculate a mean trajectory
+# across multiple simulation runs
+############################
 
+calc.mean.trajectory <- function(exp.results)
+{
+  # take averages
+  mean.data <- exp.results %>%
+    dplyr::select(id, starts_with("mse")) %>%
+    group_by(id) %>%
+    summarise(mse.dm.rm.mean = mean(mse.dm.rm),
+              mse.js.rm.mean = mean(mse.js.rm),
+              mse.dm.cr.mean = mean(mse.dm.cr),
+              mse.js.cr.mean = mean(mse.js.cr))
 
+  return(mean.data)
+}
 

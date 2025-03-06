@@ -1,3 +1,7 @@
+##################################################################
+# general lower-level helper functions
+##################################################################
+
 ############################
 # evaluate a simulation by calculating the TRUE MSE
 # compared to the true DGP value tau
@@ -61,7 +65,6 @@ est.delta.b <- function(tau.hat.dm, Sigma.hat.dm, pos.part = TRUE)
     lambda.max <- max(eigen(Sigma.hat.dm)$values)
     p.tilde <- tr.Sigma/lambda.max
     effect.scaled <- c(t(tau.hat.dm) %*% solve(Sigma.hat.dm) %*% tau.hat.dm)
-    print(tr.Sigma > 2 * lambda.max)
     raw.shrinkage.factor <- 1 - ( (p.tilde - 2) / effect.scaled )
 
     # positive part

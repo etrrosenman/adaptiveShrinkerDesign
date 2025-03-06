@@ -1,3 +1,8 @@
+##################################################################
+# deprecated functions
+# currently not in use
+##################################################################
+
 ###########################
 # generate list of fixed Sigma matrices
 # covariance of Y

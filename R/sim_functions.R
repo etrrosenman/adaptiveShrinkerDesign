@@ -1,17 +1,14 @@
+##################################################################
+# The main, top-level functions to run the simulations
+##################################################################
+
+
 ############################
-# run experiment with one set of potential outcomes
+# run simulation given a set of potential outcomes
 ############################
 
-run.experiment <- function(
-    N, mu0, tau, Omega, b1,
-    riskFunction = calc.bock.risk
-)
+run.sim <- function(sim.id, Y, b1, riskFunction)
 {
-  # debug
-  # riskFunction = calc.bock.risk
-
-  Y <- gen.potential.outcomes(N, mu0, tau, Omega)
-
   # sequential experiment
   out.sim.rm <- run.rm(Y, b1, riskFunction = riskFunction)
   out.mse.rm <- evaluate.sim(
@@ -21,7 +18,7 @@ run.experiment <- function(
   sim.data.rm$mse.dm <- out.mse.rm$mse.dm
   sim.data.rm$mse.js <- out.mse.rm$mse.js
 
-  # non-sequential experiment
+  # completely randomized experiment
   out.sim.cr <- run.cr(Y)
   out.mse.cr <- evaluate.sim(
     tau, out.sim.cr$tau.hat.dm.list, out.sim.cr$Sigma.hat.dm.list
@@ -32,9 +29,37 @@ run.experiment <- function(
 
   exp.data <- sim.data.rm %>%
     inner_join(sim.data.cr, by = "id",
-               suffix = c(".rm", ".cr"))
+               suffix = c(".rm", ".cr")) %>%
+    mutate(sim.id = sim.id) %>%
+    relocate(sim.id)
 
   return(exp.data)
+}
+
+############################
+# run experiment with one set of potential outcomes
+############################
+
+run.experiment <- function(
+    N, mu0, tau, Omega, b1, n.sims,
+    riskFunction = calc.bock.risk
+)
+{
+  # debug
+  # riskFunction = calc.bock.risk
+  # riskFunction = calc_bock_risk
+
+  Y <- gen.potential.outcomes(N, mu0, tau, Omega)
+
+  # run across all simulations
+  exp.results <- purrr::map(
+    1:n.sims,
+    ~run.sim(.x, Y, b1, riskFunction),
+    .progress = TRUE
+  ) %>%
+  list_rbind()
+
+  return(exp.results)
 }
 
 ############################

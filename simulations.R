@@ -14,9 +14,9 @@ library(Rcpp)
 
 source(here::here("R", "sim_functions.R"))
 source(here::here("R", "sim_helpers.R"))
-source(here::here("R", "sim_helpers_js.R"))
+source(here::here("R", "sim_helpers_risk.R"))
 source(here::here("R", "sim_plots.R"))
-sourceCpp("code/sim_helpers_js.cpp")
+sourceCpp(here::here("R", "sim_helpers_risk.cpp"))
 
 ##################################################
 # Setup
@@ -35,14 +35,14 @@ sourceCpp("code/sim_helpers_js.cpp")
 
 
 # number of "simulations" (repetitions within the same experiment)
-# n.sims <- 5
+n.sims <- 20
 
 # number of active treatments
 K <- 5
 # total treatments = K + 1
 
 # number of units in each arm
-n.k <- 100
+n.k <- 20
 # number of units in each simulation
 N <- n.k * (K + 1)
 
@@ -62,20 +62,22 @@ tau <- mvrnorm(1, mu = c(rep(2, K)), Sigma = Sigma)
 
 # Omega = covariance matrix of potential outcomes
 # this should be diagonal
-# risk minimization only dominates if the control arm has a tiny variance
 Omega <- diag(c(1, rep(10, K)))
 
+
+# Note: currently risk minimization only dominates
+# if the control arm has a tiny variance
 
 ##################################################
 # Simulate and plot
 ##################################################
 
-exp.data <- run.experiment(N, mu0, tau, Omega, b1,
-                           riskFunction = calc_bock_risk)
+exp.results <- run.experiment(N, mu0, tau, Omega, b1, n.sims,
+                              riskFunction = calc_bock_risk)
 
-mse.path.plot <- gen.mse.path.plot(exp.data)
-
+# calculate mean MSE trajectory across simulation runs
+plot.data <- calc.mean.trajectory(exp.results)
+# plot results
+mse.path.plot <- gen.mse.path.plot(plot.data)
 print(mse.path.plot)
 
-# ggplot(sim.data, aes(x = id, y = W)) +
-#   geom_point()
