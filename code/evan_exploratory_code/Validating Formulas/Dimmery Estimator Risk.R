@@ -30,10 +30,12 @@ empiricalAvgs
 
 # transformed variables
 samples2 <- rmvnorm(N, sqrtm(solve(Sigma)) %*% mu, diag(K))
+
+sigmaRoot <- sqrtm(Sigma)
 empiricalAvgs2 <- rowMeans(apply(samples2, 1, FUN = function(nu) {
   c(
-    quadForm1 = (t(nu) %*% Sigma %*% diagSigma^2 %*% nu)/(t(nu) %*% Sigma %*% nu)^2,
-    quadForm2 = (t(nu) %*% Sigma %*% t(Sigma) %*% diagSigma %*% nu)/(t(nu) %*% Sigma %*% nu)^2,
+    quadForm1 = (t(nu) %*% sigmaRoot %*% diagSigma^2 %*% sigmaRoot %*% nu)/(t(nu) %*% Sigma %*% nu)^2,
+    quadForm2 = (t(nu) %*% sigmaRoot %*% diagSigma %*% Sigma %*% sigmaRoot %*% nu)/(t(nu) %*% Sigma %*% nu)^2,
     quadForm3 = 1/(t(nu) %*% Sigma %*% nu)
   )
 }))
@@ -52,9 +54,9 @@ empiricalRisk <- mean(apply(samples, 1, FUN = function(tau) {
 (tr <- sum(diag(Sigma)))
 
 empiricalRisk
-tr + (K^2 - 4)*empiricalAvgs[1] - 2*(K-2)*sum(diagSigma^2)*empiricalAvgs[2]
-tr + (K^2 - 4)*empiricalAvgs2[1] - 2*(K-2)* empiricalAvgs2[2]
+tr + (K - 2)^2*empiricalAvgs[1] + 4 * (K - 2) * empiricalAvgs[2] - 2*(K-2)*sum(diagSigma^2)*empiricalAvgs[3]
+tr + (K - 2)^2*empiricalAvgs2[1] + 4 * (K - 2) * empiricalAvgs2[2] - 2*(K-2)*sum(diagSigma^2)*empiricalAvgs2[3]
 
 
 K * calc.dimmery.risk(mu, Sigma)
-
+K * calc_dimmery_risk(mu, Sigma)
