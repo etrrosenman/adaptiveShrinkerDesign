@@ -74,7 +74,7 @@ tau <- mvrnorm(1, mu = c(rep(2, K)), Sigma = Sigma)
 
 # Omega = covariance matrix of potential outcomes
 # this should be diagonal
-Omega <- diag(c(1, rep(100, K)))
+Omega <- diag(c(1, rep(10, K)))
 
 
 # Note: currently risk minimization only dominates
@@ -85,7 +85,7 @@ Omega <- diag(c(1, rep(100, K)))
 ##################################################
 
 exp.results <- run.experiment(N, mu0, tau, Omega, b1, n.sims,
-                              riskFunction = calc_bock_risk,
+                              riskFunction = calc_stein_min_risk,
                               print.progress = FALSE)
 
 # calculate mean MSE trajectory across simulation runs

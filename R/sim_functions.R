@@ -118,7 +118,6 @@ run.rm <- function(Y, b1, riskFunction = calc.js.risk,
       }
     }
 
-
     # calculate current estimates of mean and variance
     mu.hat <- running.sums / running.sample.sizes
 
