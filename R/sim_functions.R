@@ -18,9 +18,11 @@ run.sim <- function(sim.id, N, mu0, tau, Omega, b1, riskFunction,
   out.mse.rm <- evaluate.sim(
     tau, out.sim.rm$tau.hat.dm.list, out.sim.rm$Sigma.hat.dm.list
   )
+
   sim.data.rm        <- out.sim.rm$sim.data
   sim.data.rm$mse.dm <- out.mse.rm$mse.dm
   sim.data.rm$mse.js <- out.mse.rm$mse.js
+  sim.data.rm$mse.sm <- out.mse.rm$mse.delta.s
 
   # completely randomized experiment
   out.sim.cr <- run.cr(Y, print.progress)
@@ -30,6 +32,7 @@ run.sim <- function(sim.id, N, mu0, tau, Omega, b1, riskFunction,
   sim.data.cr        <- out.sim.cr$sim.data
   sim.data.cr$mse.dm <- out.mse.cr$mse.dm
   sim.data.cr$mse.js <- out.mse.cr$mse.js
+  sim.data.cr$mse.sm <- out.mse.cr$mse.delta.s
 
   exp.data <- sim.data.rm %>%
     inner_join(sim.data.cr, by = "id",
@@ -274,6 +277,16 @@ evaluate.sim <- function(tau, tau.hat.dm.list, Sigma.hat.dm.list)
   tau.hat.js.mse <- evaluate.mse(tau.hat.js.list, tau)
   tau.hat.js.compound.mse <- rowSums(tau.hat.js.mse)
 
+  # compute the stein-min estimator
+  delta.s.list <- map2(
+    tau.hat.dm.list,
+    Sigma.hat.dm.list,
+    ~est.delta.s(tau.hat.dm = .x, Sigma.hat.dm = .y)
+  )
+  delta.s.mse <- evaluate.mse(delta.s.list, tau)
+  delta.s.compound.mse <- rowSums(delta.s.mse)
+
   return(list(mse.dm = tau.hat.dm.compound.mse,
-              mse.js = tau.hat.js.compound.mse))
+              mse.js = tau.hat.js.compound.mse,
+              mse.delta.s = delta.s.compound.mse))
 }

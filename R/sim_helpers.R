@@ -87,6 +87,79 @@ est.delta.b <- function(tau.hat.dm, Sigma.hat.dm, pos.part = TRUE)
   return(delta.b)
 }
 
+
+############################
+# Estimate Dimmery estimator
+############################
+
+# if we already know tau.hat, Sigma.hat for naive difference in means
+est.delta.d <- function(tau.hat.dm, Sigma.hat.dm, pos.part = TRUE)
+{
+  # check we are in a reasonable setting
+  # with a well-defined covariance matrix
+  check1 <- sum(is.na(Sigma.hat.dm)) == 0
+  check2 <- sum(is.nan(Sigma.hat.dm)) == 0
+  check3 <- all(diag(Sigma.hat.dm) > 0)
+
+  if (check1 & check2 & check3)
+  {
+    browser()
+    tr.Sigma <- sum(diag(Sigma.hat.dm))
+    effect.norm <- as.numeric(t(tau.hat.dm) %*% tau.hat.dm)
+    raw.shrinkage.factor <- 1 - tr.Sigma / effect.scaled
+
+    # positive part
+    if (pos.part) {
+      shrinkage.factor <- pmax(raw.shrinkage.factor, 0)
+    } else {
+      shrinkage.factor <- raw.shrinkage.factor
+    }
+
+    delta.s <- shrinkage.factor * tau.hat.dm
+  } else
+  {
+    delta.s <- rep(NA, length(tau.hat.dm))
+  }
+
+  return(delta.s)
+}
+
+
+############################
+# Estimate SURE-min estimator
+############################
+
+# if we already know tau.hat, Sigma.hat for naive difference in means
+est.delta.s <- function(tau.hat.dm, Sigma.hat.dm, pos.part = TRUE)
+{
+  # check we are in a reasonable setting
+  # with a well-defined covariance matrix
+  check1 <- sum(is.na(Sigma.hat.dm)) == 0
+  check2 <- sum(is.nan(Sigma.hat.dm)) == 0
+  check3 <- all(diag(Sigma.hat.dm) > 0)
+
+  if (check1 & check2 & check3)
+  {
+    tr.Sigma <- sum(diag(Sigma.hat.dm))
+    effect.norm <- as.numeric(t(tau.hat.dm) %*% tau.hat.dm)
+    raw.shrinkage.factor <- 1 - tr.Sigma / effect.norm
+
+    # positive part
+    if (pos.part) {
+      shrinkage.factor <- pmax(raw.shrinkage.factor, 0)
+    } else {
+      shrinkage.factor <- raw.shrinkage.factor
+    }
+
+    delta.s <- shrinkage.factor * tau.hat.dm
+  } else
+  {
+    delta.s <- rep(NA, length(tau.hat.dm))
+  }
+
+  return(delta.s)
+}
+
 ############################
 # Estimate difference in means estimator
 ############################

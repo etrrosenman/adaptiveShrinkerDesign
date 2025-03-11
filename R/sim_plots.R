@@ -44,8 +44,10 @@ calc.mean.trajectory <- function(exp.results)
     group_by(id) %>%
     summarise(mse.dm.rm.mean = mean(mse.dm.rm),
               mse.js.rm.mean = mean(mse.js.rm),
+              mse.sm.rm.mean = mean(mse.sm.rm),
               mse.dm.cr.mean = mean(mse.dm.cr),
-              mse.js.cr.mean = mean(mse.js.cr))
+              mse.js.cr.mean = mean(mse.js.cr),
+              mse.sm.cr.mean = mean(mse.sm.cr))
 
   return(mean.data)
 }

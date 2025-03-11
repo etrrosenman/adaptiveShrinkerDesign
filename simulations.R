@@ -47,7 +47,7 @@ sourceCpp(here::here("R", "sim_helpers_risk.cpp"))
 # set.seed(022831)
 
 # number of simulations
-n.sims <- 1
+n.sims <- 30
 
 # number of active treatments
 K <- 10
@@ -74,7 +74,7 @@ tau <- mvrnorm(1, mu = c(rep(2, K)), Sigma = Sigma)
 
 # Omega = covariance matrix of potential outcomes
 # this should be diagonal
-Omega <- diag(c(1, rep(10, K)))
+Omega <- diag(c(1, rep(1, K)))
 
 
 # Note: currently risk minimization only dominates
@@ -85,11 +85,12 @@ Omega <- diag(c(1, rep(10, K)))
 ##################################################
 
 exp.results <- run.experiment(N, mu0, tau, Omega, b1, n.sims,
-                              riskFunction = calc_stein_min_risk,
+                              riskFunction = calc_bock_risk,
                               print.progress = FALSE)
 
 # calculate mean MSE trajectory across simulation runs
 plot.data <- calc.mean.trajectory(exp.results)
+
 # plot results
 mse.path.plot <- gen.mse.path.plot(plot.data)
 print(mse.path.plot)
