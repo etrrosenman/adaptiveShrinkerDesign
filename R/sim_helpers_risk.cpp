@@ -177,5 +177,6 @@ double calc_dimmery_risk(const vec& tau_hat, const mat& Sigma_hat) {
 
   double integral_value = integrate(integrand, 0.0, INFINITY, err_est, err_code);
 
+
   return (1.0 / K) * (trSigma + integral_value);
 }

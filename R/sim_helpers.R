@@ -103,10 +103,8 @@ est.delta.d <- function(tau.hat.dm, Sigma.hat.dm, pos.part = TRUE)
 
   if (check1 & check2 & check3)
   {
-    browser()
-    tr.Sigma <- sum(diag(Sigma.hat.dm))
     effect.norm <- as.numeric(t(tau.hat.dm) %*% tau.hat.dm)
-    raw.shrinkage.factor <- 1 - tr.Sigma / effect.scaled
+    raw.shrinkage.factor <- diag(K) - (K - 2)*Sigma.hat.dm/effect.norm
 
     # positive part
     if (pos.part) {
@@ -115,13 +113,13 @@ est.delta.d <- function(tau.hat.dm, Sigma.hat.dm, pos.part = TRUE)
       shrinkage.factor <- raw.shrinkage.factor
     }
 
-    delta.s <- shrinkage.factor * tau.hat.dm
+    delta.d <- shrinkage.factor %*% tau.hat.dm
   } else
   {
-    delta.s <- rep(NA, length(tau.hat.dm))
+    delta.d <- rep(NA, length(tau.hat.dm))
   }
 
-  return(delta.s)
+  return(delta.d)
 }
 
 
