@@ -48,7 +48,7 @@ sourceCpp(here::here("R", "sim_helpers_risk.cpp"))
 # set.seed(022831)
 
 # number of simulations
-n.sims <- 10
+n.sims <- 250
 
 # number of active treatments
 K <- 10
@@ -75,7 +75,7 @@ tau <- mvrnorm(1, mu = c(rep(2, K)), Sigma = Sigma)
 
 # Omega = covariance matrix of potential outcomes
 # this should be diagonal
-Omega <- 100*diag(c(1, rep(1, K)))
+Omega <- diag(c(1, rep(1, K)))
 
 
 # Note: currently risk minimization only dominates
