@@ -132,3 +132,56 @@ calc.stein.min.risk <- function(tau.hat, Sigma.hat)
 
   return(val)
 }
+
+############################
+# calculate Dimmery risk
+############################
+
+calc.dimmery.risk <- function(tau.hat, Sigma.hat)
+{
+
+  # component functions
+  f <- function(t, B) {
+    det(diag(K) + 2 * t * B)^(-1/2)
+  }
+  g <- function(t, B) {
+    exp(t(xi) %*% solve(diag(K) + 2 * t * B) %*% xi/2 - t(xi) %*% xi/2)
+  }
+  h <- function(t, A, B) {
+    L <- solve(V %*% sqrt(diag(K) + 2 * t * D) %*% t(V))
+    R <- t(L) %*% A %*% L
+    xi_tilde <- t(L) %*% xi
+
+    sum(diag(R)) + t(xi_tilde) %*% R %*% xi_tilde
+  }
+
+  # integrand function
+  integrand <- function(t) {
+    (K - 2)^2 * f(t, B) * g(t, B) * h(t, A_1, B) * t +
+      4 * (K - 2) * f(t, B) * g(t, B) * h(t, A_2, B) * t -
+      2 * (K - 2) * sum(diagSigma^2) * f(t, B) * g(t, B)
+  }
+
+  # compute preliminaries
+  sigmaRoot <- sqrtm(Sigma.hat)
+  diagSigma <- diag(diag(Sigma))
+  xi <- solve(sigmaRoot) %*% tau.hat
+  K <- length(xi)
+
+  # construct the matrices
+  A_1 <- sigmaRoot %*% diagSigma^2 %*% sigmaRoot
+  A_2 <- sigmaRoot %*% diagSigma %*% Sigma.hat %*% sigmaRoot
+  B <- Sigma.hat
+  trSigma <- sum(diagSigma)
+
+  # precompute useful values for matrix square root
+  V <- eigen(B)$vectors
+  D <- diag(eigen(B)$values)
+
+  # return the integral
+  invisible(capture.output(
+    val <- 1/K*(trSigma +
+                  (pracma::quadinf(integrand, xa = 0, xb = Inf)$Q))))
+
+  return(val)
+}
