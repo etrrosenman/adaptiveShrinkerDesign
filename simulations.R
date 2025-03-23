@@ -48,7 +48,7 @@ sourceCpp(here::here("R", "sim_helpers_risk.cpp"))
 # set.seed(022831)
 
 # number of simulations
-n.sims <- 250
+n.sims <- 25
 
 # number of active treatments
 K <- 10
