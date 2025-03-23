@@ -11,6 +11,7 @@ library(purrr)
 library(simhelpers)
 library(tidyverse)
 library(Rcpp)
+library(expm)
 
 source(here::here("R", "sim_functions.R"))
 source(here::here("R", "sim_helpers.R"))

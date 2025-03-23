@@ -14,200 +14,10 @@ using namespace Rcpp;
 using namespace Numer;
 using namespace arma;
 
-class fFunc: public Func
-{
-private:
-  NumericVector B;
-public:
-  fFunc(NumericVector B_) : B(B_) {}
-
-  double operator()(const double& t) const
-  {
-    double total = 1;
-    int n = B.size();
-
-    for(int i = 0; i < n; ++i) {
-      total *= 1/sqrt(1 + 2*t*B[i]);
-    }
-    return total;
-  }
-};
-
-class gFunc: public Func
-{
-private:
-  NumericVector B;
-  NumericVector xi;
-public:
-  gFunc(NumericVector B_, NumericVector xi_) : B(B_), xi(xi_) {}
-
-  double operator()(const double& t) const
-  {
-    double total = 0;
-    int n = B.size();
-
-    for(int i = 0; i < n; ++i) {
-      total += pow(xi[i], 2.0)/(1.0 + 2.0*t*B[i]) - pow(xi[i], 2.0);
-    }
-    return exp(1/2.0*total);
-  }
-};
-
-class hFunc: public Func
-{
-private:
-  NumericVector B;
-  NumericVector xi;
-public:
-  hFunc(NumericVector B_, NumericVector xi_) : B(B_), xi(xi_) {}
-
-  double operator()(const double& t) const
-  {
-    double total = 0;
-    int n = B.size();
-
-    for(int i = 0; i < n; ++i) {
-      total += pow(B[i], 3.0)/(1.0 + 2.0*t*B[i]) + pow(B[i], 3.0)*pow(xi[i], 2.0)/pow(1.0 + 2.0*t*B[i], 2.0);
-    }
-    return total;
-  }
-};
-
-class fgFunc: public Func
-{
-private:
-  NumericVector B;
-  NumericVector xi;
-public:
-  fgFunc(NumericVector B_, NumericVector xi_) : B(B_), xi(xi_) {}
-
-  double operator()(const double& t) const
-  {
-
-    fFunc f(B);
-    gFunc g(B, xi);
-
-    return f(t) * g(t);
-  }
-};
-
-class fghFunc: public Func
-{
-private:
-  NumericVector B;
-  NumericVector xi;
-public:
-  fghFunc(NumericVector B_, NumericVector xi_) : B(B_), xi(xi_) {}
-
-  double operator()(const double& t) const
-  {
-    int K = B.size();
-
-    fFunc f(B);
-    gFunc g(B, xi);
-    hFunc h(B, xi);
-
-    double sigmaSqSum = 0;
-    for(int i = 0; i < K; ++i) {
-      sigmaSqSum += pow(B[i], 2);
-    }
-
-    return (K + 2) * f(t) * g(t) * h(t) * t - 2 * sigmaSqSum * f(t) * g(t);
-  }
-};
-
-
 // [[Rcpp::export]]
-Rcpp::List myf(const double& t, NumericVector B)
-{
-  fFunc f(B);
-
-  return Rcpp::List::create(
-    Rcpp::Named("f") = f(t)
-  );}
-
-// [[Rcpp::export]]
-Rcpp::List myg(const double& t, NumericVector B, NumericVector xi)
-{
-  gFunc g(B, xi);
-
-  return Rcpp::List::create(
-    Rcpp::Named("g") = g(t)
-  );}
-
-// [[Rcpp::export]]
-Rcpp::List fgh(const double& t, NumericVector B, NumericVector xi)
-{
-  fFunc f(B);
-  gFunc g(B, xi);
-  hFunc h(B, xi);
-  return Rcpp::List::create(
-    Rcpp::Named("f") = f(t),
-    Rcpp::Named("g") = g(t),
-    Rcpp::Named("h") = h(t)
-  );}
-
-
-// [[Rcpp::export]]
-Rcpp::List integrateF(const double& lower, const double& upper, NumericVector B)
-{
-  fFunc f(B);
-  double err_est;
-  int err_code;
-  const double res = integrate(f, lower, upper, err_est, err_code);
-  return Rcpp::List::create(
-    Rcpp::Named("approximate") = res,
-    Rcpp::Named("error_estimate") = err_est,
-    Rcpp::Named("error_code") = err_code
-  );
-}
-
-// [[Rcpp::export]]
-Rcpp::List integrateH(const double& lower, const double& upper, NumericVector B, NumericVector xi)
-{
-  hFunc h(B, xi);
-  double err_est;
-  int err_code;
-  const double res = integrate(h, lower, upper, err_est, err_code);
-  return Rcpp::List::create(
-    Rcpp::Named("approximate") = res,
-    Rcpp::Named("error_estimate") = err_est,
-    Rcpp::Named("error_code") = err_code
-  );
-}
-
-// [[Rcpp::export]]
-Rcpp::List integrateFG(const double& lower, const double& upper, NumericVector B, NumericVector xi)
-{
-
-  fgFunc fg(B, xi);
-  double err_est;
-  int err_code;
-  const double res = integrate(fg, lower, upper, err_est, err_code);
-  return Rcpp::List::create(
-    Rcpp::Named("approximate") = res,
-    Rcpp::Named("error_estimate") = err_est,
-    Rcpp::Named("error_code") = err_code
-  );
-}
-
-
-// [[Rcpp::export]]
-Rcpp::List integrateFGH(const double& lower, const double& upper, NumericVector B, NumericVector xi)
-{
-
-  fghFunc fgh(B, xi);
-  double err_est;
-  int err_code;
-  const double res = integrate(fgh, lower, upper, err_est, err_code);
-  return Rcpp::List::create(
-    Rcpp::Named("approximate") = res,
-    Rcpp::Named("error_estimate") = err_est,
-    Rcpp::Named("error_code") = err_code
-  );
-}
-
-// [[Rcpp::export]]
+/* ****************************************
+ *      BOCK ESTIMATOR RISK FUNCTION      *
+ *.************************************** */
 double calc_bock_risk(const arma::vec& mu, const arma::mat& Sigma) {
   int K = mu.n_elem;
   double trSigma = arma::trace(Sigma);
@@ -233,8 +43,12 @@ double calc_bock_risk(const arma::vec& mu, const arma::mat& Sigma) {
   return val;
 }
 
+/* ********************************************
+ *      SURE MIN ESTIMATOR RISK FUNCTION      *
+ *.****************************************** */
+
 // Function to be integrated
-class Integrand : public Func {
+class Integrand_delta_s : public Func {
 private:
   double trSigma;
   mat A, B, V;
@@ -243,7 +57,7 @@ private:
   int K;
 
 public:
-  Integrand(double trSigma_, mat A_, mat B_, mat V_, vec xi_, vec D_, int K_)
+  Integrand_delta_s(double trSigma_, mat A_, mat B_, mat V_, vec xi_, vec D_, int K_)
     : trSigma(trSigma_), A(A_), B(B_), V(V_), xi(xi_), D(D_), K(K_) {}
 
   double operator()(const double& t) const {
@@ -285,10 +99,84 @@ double calc_stein_min_risk(const arma::vec& tau_hat, const arma::mat& Sigma_hat)
   mat V = real(eigvec);
 
   // Perform integration
-  Integrand integrand(trSigma, A, B, V, xi, D, K);
+  Integrand_delta_s integrand(trSigma, A, B, V, xi, D, K);
   double err_est;
   int err_code;
   double integral = integrate(integrand, 0.0, std::numeric_limits<double>::infinity(), err_est, err_code);
 
   return (1.0 / K) * (trSigma + trSigma * integral);
+}
+
+
+/* ********************************************
+ *      DIMMERY ESTIMATOR RISK FUNCTION       *
+ *.****************************************** */
+
+// Define component functions
+double f(double t, const mat& B, int K) {
+  return 1.0 / std::sqrt(det(eye(K, K) + 2 * t * B));
+}
+
+double g(double t, const vec& xi, const mat& B, int K) {
+  mat M = eye(K, K) + 2 * t * B;
+  return std::exp(0.5 * as_scalar(trans(xi) * inv(M) * xi - trans(xi) * xi));
+}
+
+double h(double t, const mat& A, const mat& V, const vec& D, const vec& xi, int K) {
+
+  mat D_mat = diagmat(D); // Convert D to a diagonal matrix
+  mat L = inv(V * sqrt(diagmat(eye(K, K) + 2 * t * D_mat)) * trans(V));
+  mat R = trans(L) * A * L;
+  vec xi_tilde = trans(L) * xi;
+  return trace(R) + as_scalar(trans(xi_tilde) * R * xi_tilde);
+}
+
+// Define integrand class
+class Integrand : public Func {
+private:
+  int K;
+  mat B, A_1, A_2, V;
+  vec xi, D;
+  double sum_diagSigmaSq;
+
+public:
+  Integrand(int K_, const mat& B_, const mat& A_1_, const mat& A_2_, const mat& V_, const vec& xi_, const vec& D_, double sum_diagSigmaSq_)
+    : K(K_), B(B_), A_1(A_1_), A_2(A_2_), V(V_), xi(xi_), D(D_), sum_diagSigmaSq(sum_diagSigmaSq_) {}
+
+  double operator()(const double& t) const {
+    return (K - 2) * (K - 2) * f(t, B, K) * g(t, xi, B, K) * h(t, A_1, V, D, xi, K) * t +
+      4 * (K - 2) * f(t, B, K) * g(t, xi, B, K) * h(t, A_2, V, D, xi, K) * t -
+      2 * (K - 2) * sum_diagSigmaSq * f(t, B, K) * g(t, xi, B, K);
+  }
+};
+
+// [[Rcpp::export]]
+double calc_dimmery_risk(const vec& tau_hat, const mat& Sigma_hat) {
+  mat sigmaRoot = sqrtmat_sympd(Sigma_hat);
+  vec xi = solve(sigmaRoot, tau_hat);
+  int K = xi.n_elem;
+
+  mat diagSigma = diagmat(Sigma_hat);
+  mat A_1 = sigmaRoot * diagSigma * diagSigma * sigmaRoot;
+  mat A_2 = sigmaRoot * diagSigma * Sigma_hat * sigmaRoot;
+  mat B = Sigma_hat;
+  double trSigma = trace(diagSigma);
+  double trSigmaSq = trace(diagSigma * diagSigma);
+
+  // Eigen decomposition
+  cx_vec eigval;
+  cx_mat eigvec;
+  eig_gen(eigval, eigvec, B);
+  vec D = real(eigval);
+  mat V = real(eigvec);
+
+  // Numerical integration using RcppNumerical
+  Integrand integrand(K, B, A_1, A_2, V, xi, D, trSigmaSq);
+  double err_est;
+  int err_code;
+
+  double integral_value = integrate(integrand, 0.0, INFINITY, err_est, err_code);
+
+
+  return (1.0 / K) * (trSigma + integral_value);
 }
