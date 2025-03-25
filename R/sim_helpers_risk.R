@@ -164,7 +164,7 @@ calc.dimmery.risk <- function(tau.hat, Sigma.hat)
 
   # compute preliminaries
   sigmaRoot <- sqrtm(Sigma.hat)
-  diagSigma <- diag(diag(Sigma))
+  diagSigma <- diag(diag(Sigma.hat))
   xi <- solve(sigmaRoot) %*% tau.hat
   K <- length(xi)
 

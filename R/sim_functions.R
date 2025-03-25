@@ -21,9 +21,9 @@ run.sim <- function(sim.id, N, mu0, tau, Omega, b1, riskFunction,
 
   sim.data.rm        <- out.sim.rm$sim.data
   sim.data.rm$mse.dm <- out.mse.rm$mse.dm
-  sim.data.rm$mse.bock <- out.mse.rm$mse.bock
-  sim.data.rm$mse.sm <- out.mse.rm$mse.delta.s
-  sim.data.rm$mse.dim <- out.mse.rm$mse.delta.d
+  sim.data.rm$mse.bk <- out.mse.rm$mse.bk
+  sim.data.rm$mse.sm <- out.mse.rm$mse.sm
+  sim.data.rm$mse.di <- out.mse.rm$mse.di
 
   # completely randomized experiment
   out.sim.cr <- run.cr(Y, print.progress)
@@ -32,9 +32,9 @@ run.sim <- function(sim.id, N, mu0, tau, Omega, b1, riskFunction,
   )
   sim.data.cr        <- out.sim.cr$sim.data
   sim.data.cr$mse.dm <- out.mse.cr$mse.dm
-  sim.data.cr$mse.bock <- out.mse.cr$mse.bock
-  sim.data.cr$mse.sm <- out.mse.cr$mse.delta.s
-  sim.data.cr$mse.dim <- out.mse.cr$mse.delta.d
+  sim.data.cr$mse.bk <- out.mse.cr$mse.bk
+  sim.data.cr$mse.sm <- out.mse.cr$mse.sm
+  sim.data.cr$mse.di <- out.mse.cr$mse.di
 
   exp.data <- sim.data.rm %>%
     inner_join(sim.data.cr, by = "id",
@@ -266,40 +266,35 @@ evaluate.sim <- function(tau, tau.hat.dm.list, Sigma.hat.dm.list)
   # Sigma.hat.dm.list <- out.sim.rm$Sigma.hat.dm.list
 
   # calculate the true risk for difference in means
-  tau.hat.dm.mse <- evaluate.mse(tau.hat.dm.list, tau)
+  tau.hat.dm.mse <- calc.mse.wrapper(tau.hat.dm.list, tau)
 
   # take the sum of each row to get compound risk
   tau.hat.dm.compound.mse <- rowSums(tau.hat.dm.mse)
 
-  # same for Bock estimator
-  delta.b.list <- map2(
-    tau.hat.dm.list,
-    Sigma.hat.dm.list,
-    ~est.delta.b(tau.hat.dm = .x, Sigma.hat.dm = .y)
-  )
-  delta.b.mse <- evaluate.mse(delta.b.list, tau)
-  delta.b.compound.mse <- rowSums(delta.b.mse)
+  # est.function = function used to estimate treatment effect
+  calc.compound.mse <- function(est.function)
+  {
+    delta.list <- map2(
+      tau.hat.dm.list,
+      Sigma.hat.dm.list,
+      ~est.function(tau.hat.dm = .x, Sigma.hat.dm = .y)
+    )
+    delta.mse <- evaluate.mse(delta.list, tau)
+    delta.compound.mse <- rowSums(delta.mse)
+    return(delta.compound.mse)
+  }
 
-  # compute the Dimmery estimator
-  delta.d.list <- map2(
-    tau.hat.dm.list,
-    Sigma.hat.dm.list,
-    ~est.delta.d(tau.hat.dm = .x, Sigma.hat.dm = .y)
-  )
-  delta.d.mse <- evaluate.mse(delta.d.list, tau)
-  delta.d.compound.mse <- rowSums(delta.d.mse)
+  # Bock estimator
+  delta.b.compound.mse <- calc.compound.mse(est.delta.b)
 
-  # compute the stein-min estimator
-  delta.s.list <- map2(
-    tau.hat.dm.list,
-    Sigma.hat.dm.list,
-    ~est.delta.s(tau.hat.dm = .x, Sigma.hat.dm = .y)
-  )
-  delta.s.mse <- evaluate.mse(delta.s.list, tau)
-  delta.s.compound.mse <- rowSums(delta.s.mse)
+  # Dimmery estimator
+  delta.d.compound.mse <- calc.compound.mse(est.delta.d)
+
+  # stein-min estimator
+  delta.s.compound.mse <- calc.compound.mse(est.delta.s)
 
   return(list(mse.dm = tau.hat.dm.compound.mse,
-              mse.bock = delta.b.compound.mse,
-              mse.delta.d = delta.d.compound.mse,
-              mse.delta.s = delta.s.compound.mse))
+              mse.bk = delta.b.compound.mse,
+              mse.di = delta.d.compound.mse,
+              mse.sm = delta.s.compound.mse))
 }

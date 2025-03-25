@@ -106,7 +106,6 @@ test_that("one case when p tilde is greater than 2", {
   # setting: control arm variance is small compared
   # to the rest of the arms
   Omega <- diag(c(1, rep(10, 5)))
-  Sigma <- diag(c(4, 4, 3, 3, 3))
   tau <- rep(2, K)
   Y <- gen.potential.outcomes(N, mu0, tau, Omega)
 
@@ -133,12 +132,35 @@ test_that("one case when p tilde is greater than 2", {
   lambda.max <- max(eigen(Sigma.hat)$values)
   p.tilde <- trSigma / lambda.max
 
-  expect_gt(p_tilde, 2)
+  expect_gt(p.tilde, 2)
 })
 
 
+test_that("ptilde for homoskedastic Sigma hat", {
+
+  K <- 5
+  Sigma.hat <- diag(rep(3, K + 1))
+
+  # compute preliminaries
+  trSigma <- sum(diag(Sigma.hat))
+  lambda.max <- max(eigen(Sigma.hat)$values)
+  p.tilde <- trSigma / lambda.max
+
+  expect_equal(p.tilde, K + 1)
+})
+
+test_that("calculate MSE", {
+
+  tau.hat <- c(3.02, 4.05, 5.6)
+  tau <- c(3, 4, 5)
+
+  mse <- unname(unlist(calc.mse(tau.hat, tau)))
+
+  expected.mse <- c(.02^2, .05^2, .6^2)
+
+  expect_equal(mse, expected.mse)
+})
+
 # TODO
 # all risk functions
-# Rcpp versions match R version
-# homoskedastic diagonal matrix: ptilde should be K
-# MSE calculation
+# all estimating functions

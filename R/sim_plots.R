@@ -43,12 +43,12 @@ calc.mean.trajectory <- function(exp.results)
     dplyr::select(id, starts_with("mse")) %>%
     group_by(id) %>%
     summarise(mse.dm.rm.mean = mean(mse.dm.rm),
-              mse.bk.rm.mean = mean(mse.bock.rm),
-              mse.di.rm.mean = mean(mse.dim.rm),
+              mse.bk.rm.mean = mean(mse.bk.rm),
+              mse.di.rm.mean = mean(mse.di.rm),
               mse.sm.rm.mean = mean(mse.sm.rm),
               mse.dm.cr.mean = mean(mse.dm.cr),
-              mse.bk.cr.mean = mean(mse.bock.cr),
-              mse.di.cr.mean = mean(mse.dim.cr),
+              mse.bk.cr.mean = mean(mse.bk.cr),
+              mse.di.cr.mean = mean(mse.di.cr),
               mse.sm.cr.mean = mean(mse.sm.cr))
 
   return(mean.data)
