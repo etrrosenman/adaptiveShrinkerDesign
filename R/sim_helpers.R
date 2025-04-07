@@ -9,17 +9,20 @@
 
 # tau.hat.list: list of estimators
 # tau: vector of true values
-evaluate.mse <- function(tau.hat.list, tau)
+calc.mse <- function(tau.hat, tau)
 {
-  calc.mse <- function(tau.hat)
-  {
-    mse <- (tau.hat - tau)^2
-    mse.df <- data.frame(matrix(mse, ncol = length(tau)))
-    return(mse.df)
-  }
+  mse <- (tau.hat - tau)^2
+  mse.df <- data.frame(matrix(mse, ncol = length(tau)))
+  return(mse.df)
+}
 
-  tau.hat.mse <- purrr::map(tau.hat.list, ~calc.mse(tau.hat = .x)) %>%
-    list_rbind()
+# wrapper that iterates across list
+calc.mse.wrapper <- function(tau.hat.list, tau)
+{
+  tau.hat.mse <- purrr::map(
+    tau.hat.list,
+    ~calc.mse(tau.hat = .x, tau = tau)) %>%
+  list_rbind()
 
   return(tau.hat.mse)
 }
@@ -179,6 +182,7 @@ calc.tau.Sigma <- function(ss, mu.hat, V.hat)
   # compute tau.hat
   # first value is the control arm
   tau.hat <- mu.hat[-1] - mu.hat[1]
+  K <- length(tau.hat)
 
   # compute Sigma
 

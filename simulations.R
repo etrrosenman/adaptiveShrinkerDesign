@@ -42,7 +42,6 @@ sourceCpp(here::here("R", "sim_helpers_risk.cpp"))
 # K = 10
 # set.seed(022834)
 
-
 # good seed
 # K = 5
 # set.seed(022831)
