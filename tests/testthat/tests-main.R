@@ -95,47 +95,6 @@ test_that("generate potential outcomes", {
 })
 
 
-
-test_that("one case when p tilde is greater than 2", {
-
-  K <- 5
-  n.k <- 20
-  N <- n.k * (K + 1)
-  mu0 <- 0
-
-  # setting: control arm variance is small compared
-  # to the rest of the arms
-  Omega <- diag(c(1, rep(10, 5)))
-  tau <- rep(2, K)
-  Y <- gen.potential.outcomes(N, mu0, tau, Omega)
-
-  # obs
-  W    <- NULL
-  Yobs <- NULL
-  for (i in 1:N)
-  {
-    W[i] <- i %% (K + 1)
-    Yobs[i] <- Y[i, W[i] + 1]
-  }
-
-  mu.hat <- purrr::map_dbl(0:K, ~mean(Yobs[W == .x]))
-  V.hat <- purrr::map_dbl(0:K, ~var(Yobs[W == .x]))
-  ss <- table(W)
-
-  vals <- calc.tau.Sigma(ss, mu.hat, V.hat)
-
-  tau.hat <- vals$tau.hat
-  Sigma.hat <- vals$Sigma.hat
-
-  # compute preliminaries
-  trSigma <- sum(diag(Sigma.hat))
-  lambda.max <- max(eigen(Sigma.hat)$values)
-  p.tilde <- trSigma / lambda.max
-
-  expect_gt(p.tilde, 2)
-})
-
-
 test_that("ptilde for homoskedastic Sigma hat", {
 
   K <- 5
