@@ -85,7 +85,7 @@ Omega <- diag(c(1, rep(1, K)))
 ##################################################
 
 exp.results <- run.experiment(N, mu0, tau, Omega, b1, n.sims,
-                              riskFunction = calc_bock_risk,
+                              riskFunction = calc_stein_min_risk,
                               print.progress = FALSE)
 
 # calculate mean MSE trajectory across simulation runs

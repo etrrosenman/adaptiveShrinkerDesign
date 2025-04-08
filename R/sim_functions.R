@@ -279,7 +279,7 @@ evaluate.sim <- function(tau, tau.hat.dm.list, Sigma.hat.dm.list)
       Sigma.hat.dm.list,
       ~est.function(tau.hat.dm = .x, Sigma.hat.dm = .y)
     )
-    delta.mse <- evaluate.mse(delta.list, tau)
+    delta.mse <- calc.mse.wrapper(delta.list, tau)
     delta.compound.mse <- rowSums(delta.mse)
     return(delta.compound.mse)
   }

@@ -214,13 +214,14 @@ gen.Sigma <- function(K)
   # eigenvec2 <- c(2, 1, 0)
   # eigenvec3 <- c(-1, 2, 5)
 
+  # randomly generate eigenvalues
   eigenvals <- sort(purrr::map_dbl(K:1, ~rpois(1, lambda = .x)),
                     decreasing = TRUE)
   lambda.max <- max(eigenvals)
   check <- sum(eigenvals) > 2 * lambda.max
   if (!check)
   {
-    stop("Eigenvals do not meet condition.")
+    stop("Eigenvals do not meet Bock condition.")
   }
 
   Q <- matrix(eigenvecs,
