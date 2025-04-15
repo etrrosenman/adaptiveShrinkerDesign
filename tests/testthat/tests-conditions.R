@@ -198,12 +198,12 @@ test_that("Stein min: dominates", {
   stein.params <- calc.stein.params(tau, Omega)
   expect_gt(stein.params$trSigma, 4 * stein.params$sigma2.max)
 
-  # control arm has small variance sometimes dominates
+  # control arm has small variance
   Omega <- diag(c(1, rep(10, K)))
   stein.params <- calc.stein.params(tau, Omega)
   expect_gt(stein.params$trSigma, 4 * stein.params$sigma2.max)
 
-  # a different arm has small variance sometimes dominates
+  # a different arm has small variance
   Omega <- diag(rep(10, K + 1))
   Omega[3, 3] <- 1
   stein.params <- calc.stein.params(tau, Omega)
@@ -251,7 +251,6 @@ test_that("Stein min: does not dominate", {
 
   # control arm has small variance sometimes does not dominate
   set.seed(370)
-  K <- 5
   Omega <- diag(c(1, rep(10, K)))
   stein.params <- calc.stein.params(tau, Omega)
   expect_lt(stein.params$trSigma, 4 * stein.params$sigma2.max)

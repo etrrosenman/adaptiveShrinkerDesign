@@ -3,6 +3,9 @@
 .Rproj.user
 Rplots.pdf
 
+### simulation outputs
+out/*
+
 
 ### R ###
 # History files
