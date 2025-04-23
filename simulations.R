@@ -56,7 +56,8 @@ if (!dir.exists(params.filedir)) { dir.create(params.filedir) }
 # DGP parameters
 ##################################################
 
-# set.seed(022831)
+# seed
+seed <- as.numeric(as.character(format(time.start, format = '%d%H%M%S')))
 
 # number of simulations
 n.sims <- 2
@@ -66,7 +67,7 @@ K <- 2
 # total treatments = K + 1
 
 # number of units in each arm
-n.k <- 2
+n.k <- 4
 # number of units in each simulation
 N <- n.k * (K + 1)
 
@@ -93,6 +94,8 @@ Omega <- diag(rep(1, K + 1))
 # Simulate and plot
 ##################################################
 
+set.seed(seed)
+
 exp.results <- run.experiment(N, mu0, tau, Omega, b1, n.sims,
                               riskFunction = calc_stein_min_risk,
                               print.progress = FALSE)
@@ -111,6 +114,7 @@ mse.path.plot <- gen.mse.path.plot(plot.data)
 
 # save a copy of the run parameters
 params <- list(
+  seed = seed,
   n.sims = n.sims,
   K = K,
   n.k = n.k,
