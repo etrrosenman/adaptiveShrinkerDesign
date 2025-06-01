@@ -7,7 +7,7 @@
 ############################
 
 # burn.in = only plot values after the burn-in period
-gen.mse.path.plot <- function(plot.data, burn.in = 100)
+gen.mse.path.plot <- function(plot.data, burn.in = 100, log = FALSE)
 {
   # plot path over time
   plot.data <- plot.data %>%
@@ -27,6 +27,11 @@ gen.mse.path.plot <- function(plot.data, burn.in = 100)
     geom_line() +
     ggtitle("MSE trajectory") +
     xlab("ID") + ylab("MSE")
+
+  if(log) {
+    mse.path.plot <- mse.path.plot + scale_y_log10()
+  }
+
 
   return(mse.path.plot)
 }

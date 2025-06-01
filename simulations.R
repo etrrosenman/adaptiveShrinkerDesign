@@ -37,6 +37,7 @@ library(purrr)
 library(tidyverse)
 library(Rcpp)
 library(expm)
+library(furrr)
 
 source(paste0(codedir, "/R/sim_functions.R"))
 source(paste0(codedir, "/R/sim_helpers.R"))
@@ -59,14 +60,15 @@ if (!dir.exists(params.filedir)) { dir.create(params.filedir) }
 # set.seed(022831)
 
 # number of simulations
-n.sims <- 2
+n.sims <- 1000
 
 # number of active treatments
-K <- 2
+K <- 5
 # total treatments = K + 1
 
 # number of units in each arm
-n.k <- 2
+n.k <- 200
+
 # number of units in each simulation
 N <- n.k * (K + 1)
 
@@ -81,28 +83,31 @@ mu0 <- 0
 # Sigma = covariance of true treatment effects
 # Sigma <- gen.Sigma(K)
 
-# true treatment effect
-# tau <- mvrnorm(1, mu = c(rep(2, K)), Sigma = Sigma)
-tau <- rep(2, K)
-
 # Omega = covariance matrix of potential outcomes
 # this should be diagonal
-Omega <- diag(rep(1, K + 1))
+Omega <- diag(runif(K + 1, 0, 100)) #diag(rep(100, K + 1))
+
+# true treatment effect
+# tau <- mvrnorm(1, mu = c(rep(2, K)), Sigma = Sigma)
+tau <- eigen(Omega[-1, -1] + Omega[1, 1])$vectors[,K]
+  #c(0, 0, 0.5, 0.5, 1, 1, 2)#rep(1, K)
 
 ##################################################
 # Simulate and plot
 ##################################################
 
 exp.results <- run.experiment(N, mu0, tau, Omega, b1, n.sims,
-                              riskFunction = calc_stein_min_risk,
+                              riskFunction = calc_stein_min_risk_optimized_cpp,
                               print.progress = FALSE)
-
 
 # calculate mean MSE trajectory across simulation runs
 plot.data <- calc.mean.trajectory(exp.results)
 
 # plot results
 mse.path.plot <- gen.mse.path.plot(plot.data)
+
+gen.mse.path.plot(plot.data[,], log = TRUE)
+gen.mse.path.plot(plot.data[,!grepl('bk|di', names(plot.data))], log = TRUE)
 # print(mse.path.plot)
 
 #########################
