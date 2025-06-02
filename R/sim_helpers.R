@@ -103,6 +103,8 @@ est.delta.d <- function(tau.hat.dm, Sigma.hat.dm, pos.part = TRUE)
   check2 <- sum(is.nan(Sigma.hat.dm)) == 0
   check3 <- all(diag(Sigma.hat.dm) > 0)
 
+  K <- length(tau.hat.dm)
+
   if (check1 & check2 & check3)
   {
     effect.norm <- as.numeric(t(tau.hat.dm) %*% tau.hat.dm)

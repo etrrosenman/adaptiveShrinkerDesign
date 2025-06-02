@@ -1,7 +1,7 @@
 ##################################################################
 # Simulations
 #
-# Apr 2025
+# Jun 2025
 ##################################################################
 
 ##################################################
@@ -14,11 +14,14 @@ codedir <- here::here()
 # cloud
 # codedir <- Sys.getenv("codedir")
 
-# the name of the parameters set
+# save out this run?
+save.run <- FALSE
+
+# the name of the parameters set (for saving out the run)
 params.set <- "params1"
 
-# the name of the risk function
-risk.function.name <- "stein_min"
+# the name of the risk function (for saving out the run)
+risk.function.name <- "neyman"
 
 ##################################################
 # Setup
@@ -42,7 +45,7 @@ source(paste0(codedir, "/R/sim_functions.R"))
 source(paste0(codedir, "/R/sim_helpers.R"))
 source(paste0(codedir, "/R/sim_helpers_risk.R"))
 source(paste0(codedir, "/R/sim_plots.R"))
-sourceCpp(paste0(codedir, "/R/sim_helpers_risk.cpp"))
+# sourceCpp(paste0(codedir, "/R/sim_helpers_risk.cpp"))
 
 # set up unique file name
 time.start <- Sys.time()
@@ -60,14 +63,14 @@ if (!dir.exists(params.filedir)) { dir.create(params.filedir) }
 seed <- as.numeric(as.character(format(time.start, format = '%d%H%M%S')))
 
 # number of simulations
-n.sims <- 2
+n.sims <- 3
 
 # number of active treatments
-K <- 2
+K <- 4
 # total treatments = K + 1
 
 # number of units in each arm
-n.k <- 4
+n.k <- 50
 # number of units in each simulation
 N <- n.k * (K + 1)
 
@@ -97,7 +100,7 @@ Omega <- diag(rep(1, K + 1))
 set.seed(seed)
 
 exp.results <- run.experiment(N, mu0, tau, Omega, b1, n.sims,
-                              riskFunction = calc_stein_min_risk,
+                              riskFunction = calc.ney.risk,
                               print.progress = FALSE)
 
 
@@ -106,30 +109,33 @@ plot.data <- calc.mean.trajectory(exp.results)
 
 # plot results
 mse.path.plot <- gen.mse.path.plot(plot.data)
-# print(mse.path.plot)
+print(mse.path.plot)
 
 #########################
 # save everything
 #########################
 
-# save a copy of the run parameters
-params <- list(
-  seed = seed,
-  n.sims = n.sims,
-  K = K,
-  n.k = n.k,
-  N = N,
-  b1 = b1,
-  mu0 = mu0,
-  tau = tau,
-  Omega = Omega,
-  tau = rep(2, K),
-  risk.function.name = risk.function.name
-)
-params.filename <- paste0("params_", run, ".rds")
-saveRDS(params, file = paste0(params.filedir, params.filename))
-sim.filename <- paste0("sim_", run, ".rds")
-saveRDS(exp.results, file = paste0(params.filedir, sim.filename))
-plot.filename <- paste0("plot_", run, ".png")
-ggsave(filename = paste0(params.filedir, plot.filename), mse.path.plot)
+if (save.run)
+{
+  # save a copy of the run parameters
+  params <- list(
+    seed = seed,
+    n.sims = n.sims,
+    K = K,
+    n.k = n.k,
+    N = N,
+    b1 = b1,
+    mu0 = mu0,
+    tau = tau,
+    Omega = Omega,
+    risk.function.name = risk.function.name
+  )
+  params.filename <- paste0("params_", run, ".rds")
+  saveRDS(params, file = paste0(params.filedir, params.filename))
+  sim.filename <- paste0("sim_", run, ".rds")
+  saveRDS(exp.results, file = paste0(params.filedir, sim.filename))
+  plot.filename <- paste0("plot_", run, ".png")
+  ggsave(filename = paste0(params.filedir, plot.filename), mse.path.plot)
+}
+
 
