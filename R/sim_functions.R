@@ -58,6 +58,7 @@ run.experiment <- function(
   # debug
   # riskFunction = calc.bock.risk
   # riskFunction = calc_bock_risk
+  # riskFunction = calc.ney.risk
 
   # run across all simulations
   exp.results <- purrr::map(
