@@ -73,7 +73,7 @@ if (!dir.exists(params.filedir)) { dir.create(params.filedir) }
 seed <- as.numeric(as.character(format(time.start, format = '%d%H%M%S')))
 
 # number of simulations
-n.sims <- 3
+n.sims <- 10
 
 # number of active treatments
 K <- 4
@@ -102,59 +102,6 @@ tau <- rep(2, K)
 # Omega = covariance matrix of potential outcomes
 # this should be diagonal
 Omega <- diag(rep(1, K + 1))
-
-# ##################################################
-# # Look at a single risk minimization strategy
-# # Simulate and plot
-# ##################################################
-#
-# set.seed(seed)
-#
-# # the name of the risk function (for saving out the run and for the plot)
-# risk.function.name <- "neyman"
-#
-# exp.results <- run.experiment(N, mu0, tau, Omega, b1, n.sims,
-#                               riskFunction = calc.neyman.risk,
-#                               print.progress = FALSE)
-#
-# exp.results <- exp.results %>%
-#   add_column(risk = risk.function.name, .before = "sim.id")
-#
-#
-# # calculate mean MSE trajectory across simulation runs
-# plot.data <- calc.mean.trajectory(exp.results)
-#
-# # plot results
-# mse.path.plot <- gen.mse.path.plot(plot.data, linetype.variable = "assignment")
-# print(mse.path.plot)
-#
-# #########################
-# # save everything
-# #########################
-#
-# if (save.run)
-# {
-#   # save a copy of the run parameters
-#   params <- list(
-#     seed = seed,
-#     n.sims = n.sims,
-#     K = K,
-#     n.k = n.k,
-#     N = N,
-#     b1 = b1,
-#     mu0 = mu0,
-#     tau = tau,
-#     Omega = Omega,
-#     risk.function.name = risk.function.name
-#   )
-#   params.filename <- paste0("params_", run, ".rds")
-#   saveRDS(params, file = paste0(params.filedir, params.filename))
-#   sim.filename <- paste0("sim_", run, ".rds")
-#   saveRDS(exp.results, file = paste0(params.filedir, sim.filename))
-#   plot.filename <- paste0("plot_", run, ".png")
-#   ggsave(filename = paste0(params.filedir, plot.filename), mse.path.plot)
-# }
-
 
 ##################################################
 # Compare two different risk minimization strategies
