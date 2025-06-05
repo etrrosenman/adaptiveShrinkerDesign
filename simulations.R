@@ -20,8 +20,18 @@ save.run <- FALSE
 # the name of the parameters set (for saving out the run)
 params.set <- "params1"
 
-# the name of the risk function (for saving out the run)
-risk.function.name <- "neyman"
+# Reference: list of risk functions
+#   calc.stein.min.risk, calc.bock.risk,
+#   calc.dimmery.risk, calc.neyman.risk
+# Rccp options
+#   calc_stein_min_risk, calc_bock_risk, calc_dimmery risk
+
+# Reference: list of estimators
+#   difference in means (dm), bock (bk),
+#   stein min (sm), dimmery (di)
+
+# Reference: assignment strategies
+#   risk minimization (rm), complete randomization (cr)
 
 ##################################################
 # Setup
@@ -93,49 +103,107 @@ tau <- rep(2, K)
 # this should be diagonal
 Omega <- diag(rep(1, K + 1))
 
+# ##################################################
+# # Look at a single risk minimization strategy
+# # Simulate and plot
+# ##################################################
+#
+# set.seed(seed)
+#
+# # the name of the risk function (for saving out the run and for the plot)
+# risk.function.name <- "neyman"
+#
+# exp.results <- run.experiment(N, mu0, tau, Omega, b1, n.sims,
+#                               riskFunction = calc.neyman.risk,
+#                               print.progress = FALSE)
+#
+# exp.results <- exp.results %>%
+#   add_column(risk = risk.function.name, .before = "sim.id")
+#
+#
+# # calculate mean MSE trajectory across simulation runs
+# plot.data <- calc.mean.trajectory(exp.results)
+#
+# # plot results
+# mse.path.plot <- gen.mse.path.plot(plot.data, linetype.variable = "assignment")
+# print(mse.path.plot)
+#
+# #########################
+# # save everything
+# #########################
+#
+# if (save.run)
+# {
+#   # save a copy of the run parameters
+#   params <- list(
+#     seed = seed,
+#     n.sims = n.sims,
+#     K = K,
+#     n.k = n.k,
+#     N = N,
+#     b1 = b1,
+#     mu0 = mu0,
+#     tau = tau,
+#     Omega = Omega,
+#     risk.function.name = risk.function.name
+#   )
+#   params.filename <- paste0("params_", run, ".rds")
+#   saveRDS(params, file = paste0(params.filedir, params.filename))
+#   sim.filename <- paste0("sim_", run, ".rds")
+#   saveRDS(exp.results, file = paste0(params.filedir, sim.filename))
+#   plot.filename <- paste0("plot_", run, ".png")
+#   ggsave(filename = paste0(params.filedir, plot.filename), mse.path.plot)
+# }
+
+
 ##################################################
+# Compare two different risk minimization strategies
 # Simulate and plot
 ##################################################
 
 set.seed(seed)
 
-exp.results <- run.experiment(N, mu0, tau, Omega, b1, n.sims,
-                              riskFunction = calc.ney.risk,
-                              print.progress = FALSE)
+# strategy one: pick risk function, estimator, assignment strategy
+riskFunction1 <- calc.stein.min.risk
+risk.function.name1 <- "stein.min"
+estimator1 <- "sm"
+assignment1 <- "rm"
+
+# strategy two: pick risk function, estimator, assignment strategy
+riskFunction2 <- calc.neyman.risk
+risk.function.name2 <- "neyman"
+estimator2 <- "dm"
+assignment2 <- "rm"
+
+exp.results1 <- run.experiment(
+  N, mu0, tau, Omega, b1, n.sims,
+  riskFunction = riskFunction1,
+  print.progress = FALSE)
+
+exp.results1 <- exp.results1 %>%
+  add_column(risk = risk.function.name1, .before = "sim.id")
+
+exp.results2 <- run.experiment(
+  N, mu0, tau, Omega, b1, n.sims,
+  riskFunction = riskFunction2,
+  print.progress = FALSE)
+
+exp.results2 <- exp.results2 %>%
+  add_column(risk = risk.function.name2, .before = "sim.id")
 
 
 # calculate mean MSE trajectory across simulation runs
-plot.data <- calc.mean.trajectory(exp.results)
+exp.mean.trajectories1 <- calc.mean.trajectory(exp.results1)
+exp.mean.trajectories2 <- calc.mean.trajectory(exp.results2)
+
+# construct column names to select based
+# on selected estimators and assignment
+mse.col1 <- paste("mse", estimator1, assignment1, "mean", sep = ".")
+mse.col2 <- paste("mse", estimator2, assignment2, "mean", sep = ".")
+
+plot.data <- bind_rows(exp.mean.trajectories1, exp.mean.trajectories2) %>%
+  dplyr::select(all_of(c("id", "risk", mse.col1, mse.col2)))
 
 # plot results
-mse.path.plot <- gen.mse.path.plot(plot.data)
-print(mse.path.plot)
-
-#########################
-# save everything
-#########################
-
-if (save.run)
-{
-  # save a copy of the run parameters
-  params <- list(
-    seed = seed,
-    n.sims = n.sims,
-    K = K,
-    n.k = n.k,
-    N = N,
-    b1 = b1,
-    mu0 = mu0,
-    tau = tau,
-    Omega = Omega,
-    risk.function.name = risk.function.name
-  )
-  params.filename <- paste0("params_", run, ".rds")
-  saveRDS(params, file = paste0(params.filedir, params.filename))
-  sim.filename <- paste0("sim_", run, ".rds")
-  saveRDS(exp.results, file = paste0(params.filedir, sim.filename))
-  plot.filename <- paste0("plot_", run, ".png")
-  ggsave(filename = paste0(params.filedir, plot.filename), mse.path.plot)
-}
-
-
+mse.path.compare.plot <- gen.mse.path.plot(plot.data, linetype.variable = "risk")
+print(mse.path.compare.plot)

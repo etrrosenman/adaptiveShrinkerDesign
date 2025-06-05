@@ -7,11 +7,13 @@
 ############################
 
 # burn.in = only plot values after the burn-in period
-gen.mse.path.plot <- function(plot.data, burn.in = 100)
+gen.mse.path.plot <- function(plot.data,
+                              linetype.variable = "assignment",
+                              burn.in = 100)
 {
   # plot path over time
   plot.data <- plot.data %>%
-    pivot_longer(!id,
+    pivot_longer(!c(id, risk),
                  names_to = "type",
                  values_to = "mse") %>%
     # remove burn-in
@@ -23,7 +25,8 @@ gen.mse.path.plot <- function(plot.data, burn.in = 100)
 
   mse.path.plot <-
     ggplot(plot.data, aes(x = id, y = mse,
-                          colour = estimator, linetype = assignment)) +
+                          colour = estimator,
+                          linetype = !!as.name(linetype.variable))) +
     geom_line() +
     ggtitle("MSE trajectory") +
     xlab("ID") + ylab("MSE")
@@ -40,8 +43,8 @@ calc.mean.trajectory <- function(exp.results)
 {
   # take averages
   mean.data <- exp.results %>%
-    dplyr::select(id, starts_with("mse")) %>%
-    group_by(id) %>%
+    dplyr::select(id, risk, starts_with("mse")) %>%
+    group_by(id, risk) %>%
     summarise(mse.dm.rm.mean = mean(mse.dm.rm),
               mse.bk.rm.mean = mean(mse.bk.rm),
               mse.di.rm.mean = mean(mse.di.rm),
