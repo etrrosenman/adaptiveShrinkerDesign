@@ -9,7 +9,8 @@
 # burn.in = only plot values after the burn-in period
 gen.mse.path.plot <- function(plot.data,
                               linetype.variable = "assignment",
-                              burn.in = 100)
+                              burn.in = 100,
+                              log = FALSE)
 {
   # plot path over time
   plot.data <- plot.data %>%
