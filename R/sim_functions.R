@@ -7,14 +7,11 @@
 # run simulation given a set of potential outcomes
 ############################
 
-run.sim <- function(sim.id, N, mu0, tau, Omega, b1, riskFunction,
-                    print.progress = TRUE)
+# run a sequential experiment with a given risk function
+seqExp <- function(Y, b1, riskFunction, print.progress)
 {
 
-  Y <- gen.potential.outcomes(N, mu0, tau, Omega)
-
-  # sequential experiment
-  out.sim.rm <- run.rm(Y, b1, riskFunction, print.progress)
+  out.sim.rm <- run.rm(Y, b1, riskFunction1, print.progress)
   out.mse.rm <- evaluate.sim(
     tau, out.sim.rm$tau.hat.dm.list, out.sim.rm$Sigma.hat.dm.list
   )
@@ -24,6 +21,21 @@ run.sim <- function(sim.id, N, mu0, tau, Omega, b1, riskFunction,
   sim.data.rm$mse.bk <- out.mse.rm$mse.bk
   sim.data.rm$mse.sm <- out.mse.rm$mse.sm
   sim.data.rm$mse.di <- out.mse.rm$mse.di
+
+  return(sim.data.rm)
+
+}
+
+# run simulation
+run.sim <- function(sim.id, N, mu0, tau, Omega, b1, riskFunction1, riskFunction2,
+                    print.progress = TRUE)
+{
+
+  Y <- gen.potential.outcomes(N, mu0, tau, Omega)
+
+  # sequential experiments
+  sim.data.rm1 <- seqExp(Y, b1, riskFunction1, print.progress)
+  sim.data.rm2 <- seqExp(Y, b1, riskFunction2, print.progress)
 
   # completely randomized experiment
   out.sim.cr <- run.cr(Y, print.progress)
@@ -36,9 +48,12 @@ run.sim <- function(sim.id, N, mu0, tau, Omega, b1, riskFunction,
   sim.data.cr$mse.sm <- out.mse.cr$mse.sm
   sim.data.cr$mse.di <- out.mse.cr$mse.di
 
-  exp.data <- sim.data.rm %>%
+  # merge the results
+  exp.data <- sim.data.rm1 %>%
+    inner_join(sim.data.rm2, by = "id",
+               suffix = c(".rm1", ".rm2")) %>%
     inner_join(sim.data.cr, by = "id",
-               suffix = c(".rm", ".cr")) %>%
+               suffix = c("", ".cr")) %>%
     mutate(sim.id = sim.id) %>%
     relocate(sim.id)
 
@@ -51,19 +66,16 @@ run.sim <- function(sim.id, N, mu0, tau, Omega, b1, riskFunction,
 
 run.experiment <- function(
     N, mu0, tau, Omega, b1, n.sims,
-    riskFunction = calc.bock.risk,
+    riskFunction1 = calc.bock.risk,
+    riskFunction2 = calc.ney.risk,
     print.progress = TRUE
 )
 {
-  # debug
-  # riskFunction = calc.bock.risk
-  # riskFunction = calc_bock_risk
-  # riskFunction = calc.ney.risk
-
   # run across all simulations
   exp.results <- purrr::map(
     1:n.sims,
-    ~run.sim(.x, N, mu0, tau, Omega, b1, riskFunction, print.progress),
+    ~run.sim(.x, N, mu0, tau, Omega, b1,
+             riskFunction1, riskFunction2, print.progress),
     .progress = TRUE
   ) %>%
   list_rbind()

@@ -73,14 +73,14 @@ if (!dir.exists(params.filedir)) { dir.create(params.filedir) }
 seed <- as.numeric(as.character(format(time.start, format = '%d%H%M%S')))
 
 # number of simulations
-n.sims <- 10
+n.sims <- 100
 
 # number of active treatments
-K <- 4
+K <- 6
 # total treatments = K + 1
 
 # number of units in each arm
-n.k <- 50
+n.k <- 200
 # number of units in each simulation
 N <- n.k * (K + 1)
 
@@ -92,16 +92,13 @@ b1 <- K * 4
 # mean of control group
 mu0 <- 0
 
-# Sigma = covariance of true treatment effects
-# Sigma <- gen.Sigma(K)
+# Omega = covariance matrix of potential outcomes
+# this should be diagonal
+Omega <- diag(runif(K + 1, 50, 100))
 
 # true treatment effect
 # tau <- mvrnorm(1, mu = c(rep(2, K)), Sigma = Sigma)
-tau <- rep(2, K)
-
-# Omega = covariance matrix of potential outcomes
-# this should be diagonal
-Omega <- diag(rep(1, K + 1))
+tau <- eigen(Omega[-1, -1] + Omega[1, 1])$vectors[,K]
 
 ##################################################
 # Compare two different risk minimization strategies
@@ -111,7 +108,7 @@ Omega <- diag(rep(1, K + 1))
 set.seed(seed)
 
 # strategy one: pick risk function, estimator, assignment strategy
-riskFunction1 <- calc.stein.min.risk
+riskFunction1 <- calc_stein_min_risk_match_cpp # calc_stein_min_risk, calc.stein.min.risk
 risk.function.name1 <- "stein.min"
 estimator1 <- "sm"
 assignment1 <- "rm"
@@ -122,21 +119,16 @@ risk.function.name2 <- "neyman"
 estimator2 <- "dm"
 assignment2 <- "rm"
 
-exp.results1 <- run.experiment(
+exp.results <- run.experiment(
   N, mu0, tau, Omega, b1, n.sims,
-  riskFunction = riskFunction1,
+  riskFunction1 = riskFunction1,
+  riskFunction2 = riskFunction2,
   print.progress = FALSE)
 
-exp.results1 <- exp.results1 %>%
-  add_column(risk = risk.function.name1, .before = "sim.id")
 
-exp.results2 <- run.experiment(
-  N, mu0, tau, Omega, b1, n.sims,
-  riskFunction = riskFunction2,
-  print.progress = FALSE)
 
-exp.results2 <- exp.results2 %>%
-  add_column(risk = risk.function.name2, .before = "sim.id")
+
+
 
 
 # calculate mean MSE trajectory across simulation runs
