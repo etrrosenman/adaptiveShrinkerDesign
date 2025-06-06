@@ -57,3 +57,21 @@ calc.mean.trajectory <- function(exp.results)
   return(mean.data)
 }
 
+calc.mean.trajectory.comparison <- function(exp.results)
+{
+  # take averages
+  mean.data <- exp.results %>%
+    dplyr::select(id, risk, starts_with("mse")) %>%
+    group_by(id, risk) %>%
+    summarise(mse.dm.rm.mean = mean(mse.dm.rm),
+              mse.bk.rm.mean = mean(mse.bk.rm),
+              mse.di.rm.mean = mean(mse.di.rm),
+              mse.sm.rm.mean = mean(mse.sm.rm),
+              mse.dm.cr.mean = mean(mse.dm.cr),
+              mse.bk.cr.mean = mean(mse.bk.cr),
+              mse.di.cr.mean = mean(mse.di.cr),
+              mse.sm.cr.mean = mean(mse.sm.cr))
+
+  return(mean.data)
+}
+

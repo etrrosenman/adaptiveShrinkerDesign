@@ -107,6 +107,73 @@ double calc_stein_min_risk(const arma::vec& tau_hat, const arma::mat& Sigma_hat)
   return (1.0 / K) * (trSigma + trSigma * integral);
 }
 
+class SteinIntegrandAccurate {
+private:
+  const vec xi_tilde;
+  const double xi_norm2;
+  const mat A_tilde;
+  const vec D;
+  const double trSigma;
+
+public:
+  SteinIntegrandAccurate(const vec& xi_tilde_, double xi_norm2_,
+                         const mat& A_tilde_, const vec& D_, double trSigma_)
+    : xi_tilde(xi_tilde_), xi_norm2(xi_norm2_),
+      A_tilde(A_tilde_), D(D_), trSigma(trSigma_) {}
+
+  double operator()(const double& t) const {
+    vec D2t = 1.0 + 2.0 * t * D;
+    vec inv_sqrt = 1.0 / sqrt(D2t);
+    mat L = diagmat(inv_sqrt);
+
+    double log_det = sum(log(D2t));
+    double f = std::exp(-0.5 * log_det);
+
+    double quad = sum(square(xi_tilde) / D2t);
+    double g = std::exp(0.5 * (quad - xi_norm2));
+
+    mat A_proj = L * A_tilde * L;
+    vec xi_new = L * xi_tilde;
+    double h = trace(A_proj) + dot(xi_new, A_proj * xi_new);
+
+    return 4 * f * g * h * t - trSigma * f * g;
+  }
+};
+
+// [[Rcpp::export]]
+double calc_stein_min_risk_match_cpp(const arma::vec& tau_hat, const arma::mat& Sigma_hat) {
+  int K = tau_hat.n_elem;
+
+  // Eigen decomposition
+  vec D;
+  mat V;
+  eig_sym(D, V, Sigma_hat);
+
+  // xi and A as before
+  vec D_inv_sqrt = 1.0 / sqrt(D);
+  mat Sigma_inv_sqrt = V * diagmat(D_inv_sqrt) * V.t();
+  vec xi = Sigma_inv_sqrt * tau_hat;
+  vec xi_tilde = V.t() * xi;
+
+  mat A = Sigma_hat * Sigma_hat;
+  mat A_tilde = V.t() * A * V;
+  double xi_norm2 = dot(xi, xi);
+  double trSigma = sum(D);
+
+  SteinIntegrandAccurate integrand(xi_tilde, xi_norm2, A_tilde, D, trSigma);
+
+  double integral = boost::math::quadrature::gauss_kronrod<double, 15>::integrate(
+    integrand,
+    0.0,
+    std::numeric_limits<double>::infinity(),
+    15,
+    1e-8
+  );
+
+  return (1.0 / K) * (trSigma + trSigma * integral);
+}
+
+
 
 /* ********************************************
  *      DIMMERY ESTIMATOR RISK FUNCTION       *
