@@ -8,10 +8,10 @@
 ############################
 
 # run a sequential experiment with a given risk function
-seqExp <- function(Y, b1, riskFunction, print.progress)
+seqExp <- function(Y, b1, rf, print.progress)
 {
 
-  out.sim.rm <- run.rm(Y, b1, riskFunction1, print.progress)
+  out.sim.rm <- run.rm(Y, b1, rf, print.progress)
   out.mse.rm <- evaluate.sim(
     tau, out.sim.rm$tau.hat.dm.list, out.sim.rm$Sigma.hat.dm.list
   )

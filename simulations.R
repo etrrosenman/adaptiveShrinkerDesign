@@ -73,7 +73,7 @@ if (!dir.exists(params.filedir)) { dir.create(params.filedir) }
 seed <- as.numeric(as.character(format(time.start, format = '%d%H%M%S')))
 
 # number of simulations
-n.sims <- 10
+n.sims <- 1000
 
 # number of active treatments
 K <- 6
