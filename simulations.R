@@ -110,14 +110,13 @@ set.seed(seed)
 # strategy one: pick risk function, estimator, assignment strategy
 riskFunction1 <- calc_stein_min_risk  # calc.stein.min.risk
 risk.function.name1 <- "stein.min"
-estimator1 <- "sm"
-assignment1 <- "rm"
 
 # strategy two: pick risk function, estimator, assignment strategy
 riskFunction2 <- calc.neyman.risk
 risk.function.name2 <- "neyman"
-estimator2 <- "dm"
-assignment2 <- "rm"
+
+# estimators to plot
+estimatorsToPlot <- c('dm', 'sm')
 
 # run the experiment and compute the trajectories for each strategy
 exp.results <- run.experiment(
@@ -141,7 +140,8 @@ plot.data <- do.call(rbind,
   })
 )
 names(plot.data) <- gsub('\\.\\.', '\\.', names(plot.data))
+plot.data <- plot.data %>% select('id', 'risk', contains(estimatorsToPlot))
 
 # plot results
-mse.path.compare.plot <- gen.mse.path.plot(plot.data, linetype.variable = "risk")
+mse.path.compare.plot <- gen.mse.path.plot(plot.data, linetype.variable = "risk", log = TRUE)
 print(mse.path.compare.plot)

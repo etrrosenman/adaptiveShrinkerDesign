@@ -32,6 +32,10 @@ gen.mse.path.plot <- function(plot.data,
     ggtitle("MSE trajectory") +
     xlab("ID") + ylab("MSE")
 
+  if(log) {
+    mse.path.plot <- mse.path.plot + scale_y_log10()
+  }
+
   return(mse.path.plot)
 }
 
