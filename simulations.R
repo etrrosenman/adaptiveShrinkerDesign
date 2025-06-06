@@ -73,7 +73,7 @@ if (!dir.exists(params.filedir)) { dir.create(params.filedir) }
 seed <- as.numeric(as.character(format(time.start, format = '%d%H%M%S')))
 
 # number of simulations
-n.sims <- 100
+n.sims <- 10
 
 # number of active treatments
 K <- 6
@@ -108,7 +108,7 @@ tau <- eigen(Omega[-1, -1] + Omega[1, 1])$vectors[,K]
 set.seed(seed)
 
 # strategy one: pick risk function, estimator, assignment strategy
-riskFunction1 <- calc_stein_min_risk_match_cpp # calc_stein_min_risk, calc.stein.min.risk
+riskFunction1 <- calc_stein_min_risk  # calc.stein.min.risk
 risk.function.name1 <- "stein.min"
 estimator1 <- "sm"
 assignment1 <- "rm"
@@ -119,29 +119,28 @@ risk.function.name2 <- "neyman"
 estimator2 <- "dm"
 assignment2 <- "rm"
 
+# run the experiment and compute the trajectories for each strategy
 exp.results <- run.experiment(
   N, mu0, tau, Omega, b1, n.sims,
   riskFunction1 = riskFunction1,
   riskFunction2 = riskFunction2,
   print.progress = FALSE)
 
+# build trajectory and rename
+exp.mean.trajectories <- calc.mean.trajectory.comparison(exp.results)
 
-
-
-
-
-
-# calculate mean MSE trajectory across simulation runs
-exp.mean.trajectories1 <- calc.mean.trajectory(exp.results1)
-exp.mean.trajectories2 <- calc.mean.trajectory(exp.results2)
-
-# construct column names to select based
-# on selected estimators and assignment
-mse.col1 <- paste("mse", estimator1, assignment1, "mean", sep = ".")
-mse.col2 <- paste("mse", estimator2, assignment2, "mean", sep = ".")
-
-plot.data <- bind_rows(exp.mean.trajectories1, exp.mean.trajectories2) %>%
-  dplyr::select(all_of(c("id", "risk", mse.col1, mse.col2)))
+# build plotting data
+suffixes <- c('rm1', 'rm2', 'cr')
+plot.data <- do.call(rbind,
+  lapply(suffixes, FUN = function(x) {
+    v <- exp.mean.trajectories[,c(1, grep(x, names(exp.mean.trajectories)))]
+    v$risk <- ifelse(x == 'rm1', risk.function.name1,
+                                  ifelse(x == 'rm2', risk.function.name2, 'cr'))
+    names(v) <- gsub(paste(suffixes, collapse = '|'), '', names(v))
+    v
+  })
+)
+names(plot.data) <- gsub('\\.\\.', '\\.', names(plot.data))
 
 # plot results
 mse.path.compare.plot <- gen.mse.path.plot(plot.data, linetype.variable = "risk")

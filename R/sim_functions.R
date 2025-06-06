@@ -43,17 +43,16 @@ run.sim <- function(sim.id, N, mu0, tau, Omega, b1, riskFunction1, riskFunction2
     tau, out.sim.cr$tau.hat.dm.list, out.sim.cr$Sigma.hat.dm.list
   )
   sim.data.cr        <- out.sim.cr$sim.data
-  sim.data.cr$mse.dm <- out.mse.cr$mse.dm
-  sim.data.cr$mse.bk <- out.mse.cr$mse.bk
-  sim.data.cr$mse.sm <- out.mse.cr$mse.sm
-  sim.data.cr$mse.di <- out.mse.cr$mse.di
+  sim.data.cr$mse.dm.cr <- out.mse.cr$mse.dm
+  sim.data.cr$mse.bk.cr <- out.mse.cr$mse.bk
+  sim.data.cr$mse.sm.cr <- out.mse.cr$mse.sm
+  sim.data.cr$mse.di.cr <- out.mse.cr$mse.di
 
   # merge the results
   exp.data <- sim.data.rm1 %>%
     inner_join(sim.data.rm2, by = "id",
                suffix = c(".rm1", ".rm2")) %>%
-    inner_join(sim.data.cr, by = "id",
-               suffix = c("", ".cr")) %>%
+    inner_join(sim.data.cr, by = "id") %>%
     mutate(sim.id = sim.id) %>%
     relocate(sim.id)
 
