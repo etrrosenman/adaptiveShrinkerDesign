@@ -12,6 +12,8 @@ gen.mse.path.plot <- function(plot.data,
                               burn.in = 100,
                               log = FALSE)
 {
+
+  browser()
   # plot path over time
   plot.data <- plot.data %>%
     pivot_longer(!c(id, risk),
