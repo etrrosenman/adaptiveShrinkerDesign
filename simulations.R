@@ -51,26 +51,21 @@ run <- format(time.start, format = '%Y%m%d_%H%M%S')
 save.run <- TRUE
 
 # generate plot?
-gen.plot <- FALSE
+gen.plot <- TRUE
 
-# compare two strategies?
+# whether to compare multiple strategies
 compare.strategies <- TRUE
 
-### strategy 1
+### strategies
 # the actual risk function (see below for options)
-riskFunction1 <- calc_stein_min_risk
+riskFunctions <- list(calc_stein_min_risk, calc.neyman.risk, "cr")
 # the name of the risk function (for saving out the run and for the plot)
-risk.function.name1 <- "stein.min"
-
-### strategy 2 (if comparing)
-riskFunction2 <- calc.neyman.risk
-risk.function.name2 <- "neyman"
+risk.function.names <- list("stein.min", "neyman", "cr")
 
 # IF comparing strategies,
 # for simplicity, only pick 2 estimators
 # see below for options
-estimator1 <- "sm"
-estimator2 <- "dm"
+estimators <- c("sm", "dm")
 
 # the name of the parameters set (for saving out the run)
 params.set <- "test"
@@ -78,15 +73,13 @@ params.set <- "test"
 # Reference: list of risk functions
 #   calc.stein.min.risk, calc.bock.risk,
 #   calc.dimmery.risk, calc.neyman.risk
+#   "cr" for complete randomization
 # Rccp options
 #   calc_stein_min_risk, calc_bock_risk, calc_dimmery risk
 
 # Reference: list of estimators
 #   difference in means (dm), bock (bk),
 #   stein min (sm), dimmery (di)
-
-# Reference: assignment strategies
-#   risk minimization (rm), complete randomization (cr)
 
 ##################################################
 # DGP parameters
@@ -134,23 +127,19 @@ tau <- eigen(Omega[-1, -1] + Omega[1, 1])$vectors[,K]
 # set seed
 set.seed(seed)
 
-# run experiment
-exp.results1 <- run.experiment(N, mu0, tau, Omega, b1, n.sims,
-                               riskFunction = riskFunction1,
-                               print.progress = FALSE)
+all.results <- list()
 
-exp.results1 <- exp.results1 %>%
-  add_column(risk = risk.function.name1, .before = "sim.id")
-
-if (compare.strategies)
+for (i in 1:length(riskFunctions))
 {
+  # run experiment
+  exp.results <- run.experiment(N, mu0, tau, Omega, b1, n.sims,
+                                riskFunction = riskFunctions[[i]],
+                                print.progress = FALSE)
 
-  exp.results2 <- run.experiment(N, mu0, tau, Omega, b1, n.sims,
-                                 riskFunction = riskFunction2,
-                                 print.progress = FALSE)
+  exp.results <- exp.results %>%
+    add_column(risk = risk.function.names[[i]], .before = "sim.id")
 
-  exp.results2 <- exp.results2 %>%
-    add_column(risk = risk.function.name2, .before = "sim.id")
+  all.results[[i]] <- exp.results
 }
 
 ##################################################
@@ -162,7 +151,7 @@ if (gen.plot)
   if (!compare.strategies)
   {
     # calculate mean MSE trajectory across simulation runs
-    plot.data.wide <- calc.mean.trajectory(exp.results1)
+    plot.data.wide <- calc.mean.trajectory(all.results[[1]])
 
     # convert to long for plotting
     plot.data.long <- gen.plot.data.long(plot.data.wide)
@@ -172,29 +161,20 @@ if (gen.plot)
   } else
   {
     # calculate mean MSE trajectory across simulation runs
-    exp.mean.trajectories1 <- calc.mean.trajectory(exp.results1)
-    exp.mean.trajectories2 <- calc.mean.trajectory(exp.results2)
+    exp.mean.trajectories <- lapply(all.results, calc.mean.trajectory)
 
     # construct column names to select based
     # on selected estimators and assignment
-    mse.cols <- c(
-      paste("mse", estimator1, "rm", "mean", sep = "."),
-      paste("mse", estimator1, "cr", "mean", sep = "."),
-      paste("mse", estimator2, "rm", "mean", sep = "."),
-      paste("mse", estimator2, "cr", "mean", sep = ".")
-    )
+    construct.col <- function(x)
+    {
+      paste("mse", x, "mean", sep = ".")
+    }
+    mse.cols <- unname(sapply(estimators, construct.col))
 
-    plot.data.wide <- bind_rows(exp.mean.trajectories1,
-                                exp.mean.trajectories2) %>%
+    plot.data.wide <- bind_rows(exp.mean.trajectories) %>%
       dplyr::select(all_of(c("id", "risk", mse.cols)))
 
     plot.data.long <- gen.plot.data.long(plot.data.wide)
-
-    plot.data.long <- plot.data.long %>%
-      # filter out duplicate complete randomization
-      filter(!(risk == "stein.min" & assignment == "cr")) %>%
-      # convert "complete randomization" into a risk type
-      mutate(risk = replace(risk, assignment == "cr", "cr"))
 
     # plot results
     mse.path.plot <- gen.mse.path.plot(
@@ -210,7 +190,7 @@ if (gen.plot)
 # Save
 #########################
 
-if (save.run & !compare.strategies)
+if (save.run)
 {
   # save a copy of the run parameters
   params <- list(
@@ -223,41 +203,16 @@ if (save.run & !compare.strategies)
     mu0 = mu0,
     tau = tau,
     Omega = Omega,
-    risk.function.name = risk.function.name1
+    risk.function.names = risk.function.names
   )
   params.filename <- paste0("params_", run, ".rds")
   saveRDS(params, file = paste0(params.filedir, params.filename))
-  sim.filename <- paste0("sim_", run, ".rds")
-  saveRDS(exp.results1, file = paste0(params.filedir, sim.filename))
 
-  if (gen.plot)
-  {
-    plot.filename <- paste0("plot_", run, ".png")
-    ggsave(filename = paste0(params.filedir, plot.filename), mse.path.plot)
-  }
+  # save out simulation results
+  sim.filename <- paste0("sim", i, "_", run, ".rds")
+  saveRDS(all.results, file = paste0(params.filedir, sim.filename))
 
-} else if (save.run & compare.strategies)
-{
-  # save a copy of the run parameters
-  params <- list(
-    seed = seed,
-    n.sims = n.sims,
-    K = K,
-    n.k = n.k,
-    N = N,
-    b1 = b1,
-    mu0 = mu0,
-    tau = tau,
-    Omega = Omega,
-    risk.function.name1 = risk.function.name1,
-    risk.function.name2 = risk.function.name2
-  )
-  params.filename <- paste0("params_", run, ".rds")
-  saveRDS(params, file = paste0(params.filedir, params.filename))
-  sim1.filename <- paste0("sim1_", run, ".rds")
-  saveRDS(exp.results1, file = paste0(params.filedir, sim1.filename))
-  sim2.filename <- paste0("sim2_", run, ".rds")
-  saveRDS(exp.results2, file = paste0(params.filedir, sim2.filename))
+  # save plot
   if (gen.plot)
   {
     plot.filename <- paste0("plot_", run, ".png")
