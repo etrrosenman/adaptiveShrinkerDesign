@@ -6,27 +6,34 @@
 # plot a single trajectory
 ############################
 
-# burn.in = only plot values after the burn-in period
-gen.mse.path.plot <- function(plot.data,
-                              linetype.variable = "assignment",
-                              burn.in = 100)
+gen.plot.data.long <- function(plot.data.wide)
 {
-  # plot path over time
-  plot.data <- plot.data %>%
+  # convert from wide to long
+  plot.data.long <- plot.data.wide %>%
     pivot_longer(!c(id, risk),
                  names_to = "type",
                  values_to = "mse") %>%
-    # remove burn-in
-    filter(id > burn.in) %>%
     # split out experiment type from estimator type
     mutate(assignment = substr(type, 8, 9),
            estimator = substr(type, 5, 6))
 
+  return(plot.data.long)
+}
+
+# burn.in = only plot values after the burn-in period
+gen.mse.path.plot <- function(plot.data.long,
+                              linetype.variable = "assignment",
+                              colour.variable = "estimator",
+                              burn.in = 100)
+{
+  plot.data.long <- plot.data.long %>%
+    # remove burn-in
+    filter(id > burn.in)
 
   mse.path.plot <-
-    ggplot(plot.data, aes(x = id, y = mse,
-                          colour = estimator,
-                          linetype = !!as.name(linetype.variable))) +
+    ggplot(plot.data.long, aes(x = id, y = mse,
+                               colour = !!as.name(colour.variable),
+                               linetype = !!as.name(linetype.variable))) +
     geom_line() +
     ggtitle("MSE trajectory") +
     xlab("ID") + ylab("MSE")
