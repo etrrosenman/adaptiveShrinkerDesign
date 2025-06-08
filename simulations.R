@@ -80,7 +80,7 @@ K <- 6
 # total treatments = K + 1
 
 # number of units in each arm
-n.k <- 200
+n.k <- 400
 # number of units in each simulation
 N <- n.k * (K + 1)
 
@@ -145,3 +145,17 @@ plot.data <- plot.data %>% select('id', 'risk', contains(estimatorsToPlot))
 # plot results
 mse.path.compare.plot <- gen.mse.path.plot(plot.data, linetype.variable = "risk", log = TRUE)
 print(mse.path.compare.plot)
+
+# save all the relevant objects
+simData <- list(
+    mse.path.compare.plot = mse.path.compare.plot,
+    plot.data = plot.data,
+    exp.mean.trajectories = exp.mean.trajectories,
+    exp.results = exp.results,
+    Omega = Omega,
+    tau = tau,
+    N = N,
+    K = K,
+    n.sims = n.sims
+  )
+#save(simData, file = '~/Desktop/longerRun_simSettings.RData')
