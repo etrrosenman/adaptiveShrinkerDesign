@@ -10,9 +10,9 @@
 ##################################################
 
 # local
-codedir <- here::here()
+# codedir <- here::here()
 # cloud
-# codedir <- Sys.getenv("codedir")
+codedir <- Sys.getenv("codedir")
 
 # save out this run?
 save.run <- TRUE
@@ -21,7 +21,7 @@ save.run <- TRUE
 gen.plot <- FALSE
 
 # the name of the parameters set (for saving out the run)
-params.set <- "params_bigvar"
+params.set <- "bigvar"
 
 # Reference: list of risk functions
 #   calc.stein.min.risk, calc.bock.risk,
@@ -76,14 +76,14 @@ if (!dir.exists(params.filedir)) { dir.create(params.filedir) }
 seed <- as.numeric(as.character(format(time.start, format = '%d%H%M%S')))
 
 # number of simulations
-n.sims <- 2
+n.sims <- 1000
 
 # number of active treatments
-K <- 3
+K <- 6
 # total treatments = K + 1
 
 # number of units in each arm
-n.k <- 100
+n.k <- 1000
 # number of units in each simulation
 N <- n.k * (K + 1)
 
@@ -211,9 +211,9 @@ if (save.run)
   params.filename <- paste0("params_", run, ".rds")
   saveRDS(params, file = paste0(params.filedir, params.filename))
   sim1.filename <- paste0("sim1_", run, ".rds")
-  saveRDS(exp.results1, file = paste0(params.filedir, sim.filename))
+  saveRDS(exp.results1, file = paste0(params.filedir, sim1.filename))
   sim2.filename <- paste0("sim2_", run, ".rds")
-  saveRDS(exp.results2, file = paste0(params.filedir, sim.filename))
+  saveRDS(exp.results2, file = paste0(params.filedir, sim2.filename))
 }
 
 
