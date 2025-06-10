@@ -24,14 +24,23 @@ gen.mse.path.plot <- function(plot.data,
     mutate(assignment = substr(type, 8, 9),
            estimator = substr(type, 5, 6))
 
-
+  # make the path plot
   mse.path.plot <-
     ggplot(plot.data, aes(x = id, y = mse,
-                          colour = estimator,
-                          linetype = !!as.name(linetype.variable))) +
+                          colour = risk,
+                          linetype = estimator)) +
     geom_line() +
-    ggtitle("MSE trajectory") +
-    xlab("ID") + ylab("MSE")
+    ggtitle("MSE Trajectory") +
+    xlab("ID") + ylab("MSE") + xlab("Units in Trial") +
+    labs(colour = "Assignment\nMethod") +
+    labs(linetype = "Estimator")
+
+    # ggplot(plot.data, aes(x = id, y = mse,
+    #                       colour = !!as.name(linetype.variable)),
+    #                       linetype = estimator) +
+    # geom_line() +
+    # ggtitle("MSE trajectory") +
+    # xlab("ID") + ylab("MSE")
 
   if(log) {
     mse.path.plot <- mse.path.plot + scale_y_log10()

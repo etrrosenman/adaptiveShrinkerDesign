@@ -55,7 +55,7 @@ source(paste0(codedir, "/R/sim_functions.R"))
 source(paste0(codedir, "/R/sim_helpers.R"))
 source(paste0(codedir, "/R/sim_helpers_risk.R"))
 source(paste0(codedir, "/R/sim_plots.R"))
-# sourceCpp(paste0(codedir, "/R/sim_helpers_risk.cpp"))
+sourceCpp(paste0(codedir, "/R/sim_helpers_risk.cpp"))
 
 # set up unique file name
 time.start <- Sys.time()
@@ -94,11 +94,15 @@ mu0 <- 0
 
 # Omega = covariance matrix of potential outcomes
 # this should be diagonal
-Omega <- diag(runif(K + 1, 50, 100))
+Omega <- diag(10, K + 1)
+  # diag(seq(from = 5, to = 15, length = K + 1))
+  # diag(seq(from = 50, to = 150, length = K + 1))
+  # diag(runif(K + 1, 50, 100))
 
 # true treatment effect
 # tau <- mvrnorm(1, mu = c(rep(2, K)), Sigma = Sigma)
-tau <- eigen(Omega[-1, -1] + Omega[1, 1])$vectors[,K]
+tau <- (s <- runif(K))/sqrt(sum(s^2))
+  #eigen(Omega[-1, -1] + Omega[1, 1])$vectors[,K]
 
 ##################################################
 # Compare two different risk minimization strategies
@@ -108,7 +112,7 @@ tau <- eigen(Omega[-1, -1] + Omega[1, 1])$vectors[,K]
 set.seed(seed)
 
 # strategy one: pick risk function, estimator, assignment strategy
-riskFunction1 <- calc_stein_min_risk  # calc.stein.min.risk
+riskFunction1 <- calc_stein_min_risk_match_cpp # calc_stein_min_risk_match_cpp  # calc.stein.min.risk
 risk.function.name1 <- "stein.min"
 
 # strategy two: pick risk function, estimator, assignment strategy
@@ -158,4 +162,4 @@ simData <- list(
     K = K,
     n.sims = n.sims
   )
-#save(simData, file = '~/Desktop/longerRun_simSettings.RData')
+save(simData, file = '~/Desktop/homoscedastic.RData')
