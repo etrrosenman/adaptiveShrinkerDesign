@@ -47,6 +47,7 @@ library(here)
 library(MASS)
 library(patchwork)
 library(purrr)
+library(furrr)
 library(tidyverse)
 library(Rcpp)
 library(expm)
@@ -73,7 +74,7 @@ if (!dir.exists(params.filedir)) { dir.create(params.filedir) }
 seed <- as.numeric(as.character(format(time.start, format = '%d%H%M%S')))
 
 # number of simulations
-n.sims <- 1000
+n.sims <- 200
 
 # number of active treatments
 K <- 6
@@ -94,15 +95,18 @@ mu0 <- 0
 
 # Omega = covariance matrix of potential outcomes
 # this should be diagonal
-Omega <- diag(10, K + 1)
+Omega <- diag(seq(from = 5, to = 150, length = K + 1))
+  # diag(100, K + 1)
   # diag(seq(from = 5, to = 15, length = K + 1))
   # diag(seq(from = 50, to = 150, length = K + 1))
   # diag(runif(K + 1, 50, 100))
 
 # true treatment effect
-# tau <- mvrnorm(1, mu = c(rep(2, K)), Sigma = Sigma)
-tau <- (s <- runif(K))/sqrt(sum(s^2))
-  #eigen(Omega[-1, -1] + Omega[1, 1])$vectors[,K]
+tau <- eigen(sqrt(Omega[-1, -1]) +         # worst case direction
+        sqrt(Omega[1, 1]/K))$vectors[,1]   # for Neyman allocation
+
+#tau <- (s <- runif(K))/sqrt(sum(s^2))
+#tau <- eigen(Omega[-1, -1] + Omega[1, 1])$vectors[,K]
 
 ##################################################
 # Compare two different risk minimization strategies
@@ -144,7 +148,7 @@ plot.data <- do.call(rbind,
   })
 )
 names(plot.data) <- gsub('\\.\\.', '\\.', names(plot.data))
-plot.data <- plot.data %>% select('id', 'risk', contains(estimatorsToPlot))
+plot.data <- plot.data %>% dplyr::select('id', 'risk', contains(estimatorsToPlot))
 
 # plot results
 mse.path.compare.plot <- gen.mse.path.plot(plot.data, linetype.variable = "risk", log = TRUE)
@@ -162,4 +166,3 @@ simData <- list(
     K = K,
     n.sims = n.sims
   )
-save(simData, file = '~/Desktop/homoscedastic.RData')

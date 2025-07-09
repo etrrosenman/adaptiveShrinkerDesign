@@ -31,6 +31,7 @@ run.sim <- function(sim.id, N, mu0, tau, Omega, b1, riskFunction1, riskFunction2
                     print.progress = TRUE)
 {
 
+
   Y <- gen.potential.outcomes(N, mu0, tau, Omega)
 
   # sequential experiments

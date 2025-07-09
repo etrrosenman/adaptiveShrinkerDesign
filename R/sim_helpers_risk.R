@@ -113,7 +113,7 @@ calc.stein.min.risk <- function(tau.hat, Sigma.hat)
   }
 
   # compute preliminaries
-  xi <- solve(sqrtm(Sigma.hat)) %*% tau.hat
+  xi <- sqrtm(Sigma.hat)$Binv %*% tau.hat
   K <- length(xi)
 
   # construct the matrices
