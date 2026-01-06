@@ -194,5 +194,5 @@ calc.dimmery.risk <- function(tau.hat, Sigma.hat)
 calc.neyman.risk <- function(tau.hat, Sigma.hat)
 {
   sigma.hat <- diag(Sigma.hat)
-  return(sum(sigma.hat))
+  return(mean(sigma.hat))
 }

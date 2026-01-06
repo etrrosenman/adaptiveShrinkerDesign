@@ -271,3 +271,116 @@ gen.Omega <- function(K)
 
   return(A)
 }
+
+##################################################
+##     helpers for allocation investigation     ##
+##################################################
+
+# function to round while preserving unit tally
+round_preserve_sum <- function(x, digits = 0) {
+  up <- 10^digits
+  x <- x * up
+  y <- floor(x)
+  indices <- tail(order(x - y), round(sum(x)) - sum(y))
+  y[indices] <- y[indices] + 1
+  y / up
+}
+
+# swapping function
+greedy_swap_opt <- function(neyman,
+                            risk_fn,
+                            arms = NULL,
+                            min_per_arm = 0L,
+                            tol = 0,
+                            max_iter = 10000L,
+                            verbose = TRUE) {
+  if (!is.numeric(neyman) || any(!is.finite(neyman))) stop("neyman must be finite numeric.")
+  if (!is.function(risk_fn)) stop("risk_fn must be a function(allocation)->scalar risk.")
+  
+  # infer arms / names
+  if (is.null(arms)) {
+    if (!is.null(names(neyman))) {
+      arms <- names(neyman)
+    } else {
+      arms <- seq_along(neyman)
+    }
+  }
+  
+  # initial integer allocation with preserved sum
+  opt <- round_preserve_sum(neyman)
+  if (is.null(names(opt))) names(opt) <- as.character(arms)
+  
+  # ensure names align with arms (as character, since you index by as.character())
+  arms_chr <- as.character(arms)
+  if (!all(arms_chr %in% names(opt))) {
+    stop("arms must match names(opt). Provide neyman with names or pass arms to match.")
+  }
+  opt <- opt[arms_chr]  # reorder
+  
+  # helper for safe risk eval
+  eval_risk <- function(n) {
+    r <- risk_fn(n)
+    if (!is.numeric(r) || length(r) != 1L || !is.finite(r)) Inf else r
+  }
+  
+  iter <- 0L
+  currBest <- eval_risk(opt)
+  
+  if (verbose) {
+    cat("iter:", iter, "risk:", currBest, "\n")
+    print(opt)
+  }
+  
+  repeat {
+    iter <- iter + 1L
+    if (iter > max_iter) break
+    
+    # evaluate all valid swaps i<-i+1, j<-j-1
+    res <- matrix(Inf, nrow = length(arms_chr), ncol = length(arms_chr),
+                  dimnames = list(i = arms_chr, j = arms_chr))
+    
+    for (i in arms_chr) {
+      for (j in arms_chr) {
+        if (j == i) next
+        if (opt[j] <= min_per_arm) next
+        
+        realloc <- opt
+        realloc[i] <- realloc[i] + 1L
+        realloc[j] <- realloc[j] - 1L
+        
+        res[i, j] <- eval_risk(realloc)
+      }
+    }
+    
+    best <- which(res == min(res), arr.ind = TRUE)[1, ]
+    bestRisk <- res[best[1], best[2]]
+    
+    if (bestRisk + tol >= currBest) break
+    
+    i_best <- rownames(res)[best[1]]
+    j_best <- colnames(res)[best[2]]
+    
+    opt[i_best] <- opt[i_best] + 1L
+    opt[j_best] <- opt[j_best] - 1L
+    currBest <- bestRisk
+    
+    if (verbose) {
+      cat("iter:", iter, "risk:", currBest, "swap:", i_best, "<-", j_best, "\n")
+      print(opt)
+    }
+  }
+  
+  list(
+    optimum = opt,
+    risk = currBest,
+    iters = iter
+  )
+}
+
+calc.p.tilde <- function(ss, mu.hat, V.hat) {
+  sig <- calc.tau.Sigma(ss, mu.hat, V.hat)$Sigma.hat
+  sum(diag(sig))/max(eigen(sig)$values)
+}
+  
+
+
