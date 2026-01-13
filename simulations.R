@@ -1,7 +1,7 @@
 ##################################################################
 # Simulations
 #
-# Jun 2025
+# Last updated: January 2026
 ##################################################################
 
 ##################################################
@@ -48,7 +48,7 @@ run <- format(time.start, format = '%Y%m%d_%H%M%S')
 ##################################################
 
 # save out this run?
-save.run <- TRUE
+save.run <- FALSE
 
 # generate plot?
 gen.plot <- TRUE
@@ -68,7 +68,7 @@ risk.function.names <- list("stein.min", "neyman", "cr")
 estimators <- c("sm", "dm")
 
 # the name of the parameters set (for saving out the run)
-params.set <- "test"
+params.set <- "worstney"
 
 # Reference: list of risk functions
 #   calc.stein.min.risk, calc.bock.risk,
@@ -92,8 +92,8 @@ if (!dir.exists(params.filedir)) { dir.create(params.filedir) }
 # seed
 seed <- as.numeric(as.character(format(time.start, format = '%d%H%M%S')))
 
-# number of simulations
-n.sims <- 2
+# number of iterations
+n.iters <- 2
 
 # number of active treatments
 K <- 6
@@ -101,24 +101,26 @@ K <- 6
 
 # number of units in each arm
 n.k <- 100
-# number of units in each simulation
+# number of units in each iteration
 N <- n.k * (K + 1)
 
 # size of first batch
-# for BANA: report results after first batch
 # for risk minimization: start sequential after first batch
 b1 <- K * 4
 
 # mean of control group
 mu0 <- 0
 
-# Omega = covariance matrix of potential outcomes
+# Omega = TRUE covariance matrix of potential outcomes
 # this should be diagonal
-Omega <- diag(runif(K + 1, 50, 100))
+# Omega <- diag(runif(K + 1, 50, 100))
+Omega <- diag(seq(from = 5, to = 150, length = K + 1))
+# Omega <- diag(c(100, seq(from = 5, to = 150, length = K)))
 
 # true treatment effect
 # tau <- mvrnorm(1, mu = c(rep(2, K)), Sigma = Sigma)
-tau <- eigen(Omega[-1, -1] + Omega[1, 1])$vectors[,K]
+# worst case direction for Neyman allocation
+tau <- eigen(sqrt(Omega[-1, -1]) + sqrt(Omega[1, 1]/K))$vectors[,1]
 
 ##################################################
 # Simulate
@@ -132,13 +134,19 @@ all.results <- list()
 for (i in 1:length(riskFunctions))
 {
   # run experiment
-  exp.results <- run.experiment(N, mu0, tau, Omega, b1, n.sims,
-                                riskFunction = riskFunctions[[i]],
-                                print.progress = FALSE)
+  exp.results <- run.experiment(
+    N, mu0, tau, Omega, b1, n.iters,
+    riskFunction = riskFunctions[[i]],
+    print.progress = FALSE
+  )
 
   exp.results <- exp.results %>%
-    add_column(risk = risk.function.names[[i]], .before = "sim.id")
+    add_column(risk = risk.function.names[[i]], .before = "iter.id")
 
+  # structure: a list where each component corresponds to a risk function,
+  # and contains a tibble with all the experiment results
+  # for that risk function
+  # each tibble contains results for all estimators
   all.results[[i]] <- exp.results
 }
 
@@ -150,7 +158,7 @@ if (gen.plot)
 {
   if (!compare.strategies)
   {
-    # calculate mean MSE trajectory across simulation runs
+    # calculate mean MSE trajectory across iteration runs
     plot.data.wide <- calc.mean.trajectory(all.results[[1]])
 
     # convert to long for plotting
@@ -160,7 +168,7 @@ if (gen.plot)
     mse.path.plot <- gen.mse.path.plot(plot.data.long)
   } else
   {
-    # calculate mean MSE trajectory across simulation runs
+    # calculate mean MSE trajectory across iteration runs
     exp.mean.trajectories <- lapply(all.results, calc.mean.trajectory)
 
     # construct column names to select based
@@ -172,7 +180,7 @@ if (gen.plot)
     mse.cols <- unname(sapply(estimators, construct.col))
 
     plot.data.wide <- bind_rows(exp.mean.trajectories) %>%
-      dplyr::select(all_of(c("id", "risk", mse.cols)))
+      dplyr::select(all_of(c("unit.id", "risk", mse.cols)))
 
     plot.data.long <- gen.plot.data.long(plot.data.wide)
 
@@ -195,7 +203,7 @@ if (save.run)
   # save a copy of the run parameters
   params <- list(
     seed = seed,
-    n.sims = n.sims,
+    n.iters = n.iters,
     K = K,
     n.k = n.k,
     N = N,
@@ -209,7 +217,7 @@ if (save.run)
   saveRDS(params, file = paste0(params.filedir, params.filename))
 
   # save out simulation results
-  sim.filename <- paste0("sim", i, "_", run, ".rds")
+  sim.filename <- paste0("sim_", run, ".rds")
   saveRDS(all.results, file = paste0(params.filedir, sim.filename))
 
   # save plot

@@ -1,7 +1,7 @@
-params.set <- "test"
-run <- "20250424_135352"
+params.set <- "worstney2"
+# run <- "20250723_163518"
 
-# just one risk, or compare two?
+# just one risk, or compare multiple?
 compare.risks <- TRUE
 
 codedir <- here::here()
@@ -20,73 +20,87 @@ source(paste0(codedir, "/R/sim_helpers.R"))
 source(paste0(codedir, "/R/sim_helpers_risk.R"))
 source(paste0(codedir, "/R/sim_plots.R"))
 
-# parameters
-params.filename <- paste0(params.filedir, "params_", run, ".rds")
-params <- readRDS(params.filename)
+# file list
+files <- list.files(params.filedir)
+params.files <- files[grep("params", files)]
 
-if (!compare.risks)
+for (file in params.files)
 {
-  sims.filename <- paste0(params.filedir, "sim_", run, ".rds")
-  sim <- readRDS(sims.filename)
+  # extract run
+  run <- substr(file, 8, 22)
 
-  exp.results <- sim %>%
-    add_column(risk = params$risk.function.name, .before = "sim.id")
+  # parameters
+  params.filename <- paste0(params.filedir, "params_", run, ".rds")
+  params <- readRDS(params.filename)
 
-  # calculate mean MSE trajectory across simulation runs
-  plot.data.wide <- calc.mean.trajectory(exp.results)
+  print(params$K)
+  print(params$Omega)
 
-  # convert to long for plotting
-  plot.data.long <- gen.plot.data.long(plot.data.wide)
+  # title for plot
+  annotate1 <- paste("K = ", params$K)
+  annotate2 <- paste("Omega = ", "\n",
+                     paste(round(diag(params$Omega), 0), collapse = ","))
+  annotate.text <- paste(annotate1, "\n", annotate2)
 
-  # generate plot
-  mse.path.plot <- gen.mse.path.plot(plot.data.long)
-  print(mse.path.plot)
+  if (!compare.risks)
+  {
+    sims.filename <- paste0(params.filedir, "sim_", run, ".rds")
+    sim <- readRDS(sims.filename)
 
-} else
-{
-  sims1.filename <- paste0(params.filedir, "sim1_", run, ".rds")
-  sim1 <- readRDS(sims1.filename)
+    exp.results <- sim %>%
+      add_column(risk = params$risk.function.name, .before = "sim.id")
 
-  sims2.filename <- paste0(params.filedir, "sim2_", run, ".rds")
-  sim2 <- readRDS(sims2.filename)
+    # calculate mean MSE trajectory across simulation runs
+    plot.data.wide <- calc.mean.trajectory(exp.results)
 
-  estimator1 <- "sm"
-  estimator2 <- "dm"
+    # convert to long for plotting
+    plot.data.long <- gen.plot.data.long(plot.data.wide)
 
-  # calculate mean MSE trajectory across simulation runs
-  exp.mean.trajectories1 <- calc.mean.trajectory(sim1)
-  exp.mean.trajectories2 <- calc.mean.trajectory(sim2)
+    # generate plot
+    mse.path.plot <- gen.mse.path.plot(plot.data.long)
+    print(mse.path.plot)
 
-  # construct column names to select based
-  # on selected estimators and assignment
-  mse.cols <- c(
-    paste("mse", estimator1, "rm", "mean", sep = "."),
-    paste("mse", estimator1, "cr", "mean", sep = "."),
-    paste("mse", estimator2, "rm", "mean", sep = "."),
-    paste("mse", estimator2, "cr", "mean", sep = ".")
-  )
+  } else
+  {
+    sims.filename <- paste0(params.filedir, "sim_", run, ".rds")
+    sim <- readRDS(sims.filename)
 
-  plot.data.wide <- bind_rows(exp.mean.trajectories1,
-                              exp.mean.trajectories2) %>%
-    dplyr::select(all_of(c("id", "risk", mse.cols)))
+    estimators <- c("sm", "dm")
 
-  plot.data.long <- gen.plot.data.long(plot.data.wide)
+    # calculate mean MSE trajectory across simulation runs
+    exp.mean.trajectories <- lapply(sim, calc.mean.trajectory)
 
+    # construct column names to select based
+    # on selected estimators and assignment
+    construct.col <- function(x)
+    {
+      paste("mse", x, "mean", sep = ".")
+    }
+    mse.cols <- unname(sapply(estimators, construct.col))
 
-  plot.data <- plot.data.long %>%
-    # filter out duplicate complete randomization
-    filter(!(risk == "stein.min" & assignment == "cr")) %>%
-    # convert "complete randomization" into a risk type
-    mutate(risk = replace(risk, assignment == "cr", "cr"))
+    plot.data.wide <- bind_rows(exp.mean.trajectories) %>%
+      dplyr::select(all_of(c("id", "risk", mse.cols)))
 
-  # plot results
-  mse.path.compare.plot <- gen.mse.path.plot(
-    plot.data,
-    linetype.variable = "estimator",
-    colour.variable = "risk"
-  )
-  print(mse.path.compare.plot)
+    plot.data.long <- gen.plot.data.long(plot.data.wide)
+
+    # plot results
+    mse.path.plot <- gen.mse.path.plot(
+      plot.data.long,
+      linetype.variable = "estimator",
+      colour.variable = "risk",
+      log.mse = TRUE,
+      annotate.text = annotate.text
+    )
+    print(mse.path.plot)
+
+    plot.filename <- paste0("plot_", run, "_log.png")
+    ggsave(filename = paste0(params.filedir, plot.filename), mse.path.plot)
+  }
+
 }
+
+
+
 
 
 

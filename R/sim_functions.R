@@ -4,30 +4,32 @@
 
 
 ############################
-# run simulation given a set of potential outcomes
+# run iteration given a set of potential outcomes
 ############################
 
-run.sim <- function(sim.id, N, mu0, tau, Omega, b1, riskFunction,
-                    print.progress = TRUE)
+run.iter <- function(iter.id, N, mu0, tau, Omega, b1, riskFunction,
+                     print.progress = TRUE)
 {
+
+  # print.progress = TRUE
 
   Y <- gen.potential.outcomes(N, mu0, tau, Omega)
 
-  # sequential experiment
-  out.sim.rm <- run.rm(Y, b1, riskFunction, print.progress)
-  out.mse.rm <- evaluate.sim(
-    tau, out.sim.rm$tau.hat.dm.list, out.sim.rm$Sigma.hat.dm.list
+  # sequential (risk minimization) experiment
+  out.iter.rm <- run.rm(Y, b1, riskFunction, print.progress)
+  out.mse.rm <- evaluate.iter(
+    tau, out.iter.rm$tau.hat.dm.list, out.iter.rm$Sigma.hat.dm.list
   )
 
-  sim.data.rm        <- out.sim.rm$sim.data
-  sim.data.rm$mse.dm <- out.mse.rm$mse.dm
-  sim.data.rm$mse.bk <- out.mse.rm$mse.bk
-  sim.data.rm$mse.sm <- out.mse.rm$mse.sm
-  sim.data.rm$mse.di <- out.mse.rm$mse.di
+  iter.data.rm        <- out.iter.rm$iter.data
+  iter.data.rm$mse.dm <- out.mse.rm$mse.dm
+  iter.data.rm$mse.bk <- out.mse.rm$mse.bk
+  iter.data.rm$mse.sm <- out.mse.rm$mse.sm
+  iter.data.rm$mse.di <- out.mse.rm$mse.di
 
-  exp.data <- sim.data.rm %>%
-    mutate(sim.id = sim.id) %>%
-    relocate(sim.id)
+  exp.data <- iter.data.rm %>%
+    mutate(iter.id = iter.id) %>%
+    relocate(iter.id)
 
   return(exp.data)
 }
@@ -37,7 +39,7 @@ run.sim <- function(sim.id, N, mu0, tau, Omega, b1, riskFunction,
 ############################
 
 run.experiment <- function(
-    N, mu0, tau, Omega, b1, n.sims,
+    N, mu0, tau, Omega, b1, n.iters,
     riskFunction = calc.bock.risk,
     print.progress = TRUE
 )
@@ -47,10 +49,10 @@ run.experiment <- function(
   # riskFunction = calc_bock_risk
   # riskFunction = calc.ney.risk
 
-  # run across all simulations
+  # run across all iterations
   exp.results <- purrr::map(
-    1:n.sims,
-    ~run.sim(.x, N, mu0, tau, Omega, b1, riskFunction, print.progress),
+    1:n.iters,
+    ~run.iter(.x, N, mu0, tau, Omega, b1, riskFunction, print.progress),
     .progress = TRUE
   ) %>%
   list_rbind()
@@ -161,35 +163,36 @@ run.rm <- function(Y, b1,
   }
 
   # save final data
-  sim.data <- tibble(
-    id = 1:N,
+  iter.data <- tibble(
+    unit.id = 1:N,
     W = W,
     Yobs = Yobs
   )
 
-  return(list(sim.data = sim.data,
+  return(list(iter.data = iter.data,
               tau.hat.dm.list = tau.hat.dm.list,
               Sigma.hat.dm.list = Sigma.hat.dm.list))
 }
 
 
 ############################
-# evaluate simulation by calculating the true MSE
+# evaluate iteration by calculating the true MSE
 ############################
 
-evaluate.sim <- function(tau, tau.hat.dm.list, Sigma.hat.dm.list)
+evaluate.iter <- function(tau, tau.hat.dm.list, Sigma.hat.dm.list)
 {
   # debug
-  # tau.hat.dm.list <- out.sim.rm$tau.hat.dm.list
-  # Sigma.hat.dm.list <- out.sim.rm$Sigma.hat.dm.list
+  # tau.hat.dm.list <- out.iter.rm$tau.hat.dm.list
+  # Sigma.hat.dm.list <- out.iter.rm$Sigma.hat.dm.list
 
-  # calculate the true risk for difference in means
+  # calculate the MSE for difference in means
   tau.hat.dm.mse <- calc.mse.wrapper(tau.hat.dm.list, tau)
 
-  # take the sum of each row to get compound risk
+  # take the sum of each row to get compound MSE
   tau.hat.dm.compound.mse <- rowSums(tau.hat.dm.mse)
 
-  # est.function = function used to estimate treatment effect
+  # est.function = function used to estimate treatment effect vector tau
+  # example: the bock estimating function
   calc.compound.mse <- function(est.function)
   {
     delta.list <- map2(
