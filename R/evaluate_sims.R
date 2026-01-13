@@ -14,6 +14,7 @@ library(purrr)
 library(tidyverse)
 library(Rcpp)
 library(expm)
+library(RColorBrewer)
 
 source(paste0(codedir, "/R/sim_functions.R"))
 source(paste0(codedir, "/R/sim_helpers.R"))

@@ -2,6 +2,7 @@ library(testthat)
 library(expm)
 library(MASS)
 library(Rcpp)
+library(RColorBrewer)
 
 sourceCpp(here::here("R", "sim_helpers_risk.cpp"))
 
