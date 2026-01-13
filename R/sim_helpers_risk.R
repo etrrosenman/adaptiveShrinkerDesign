@@ -127,8 +127,8 @@ calc.stein.min.risk <- function(tau.hat, Sigma.hat)
 
   # return the integral
   invisible(capture.output(
-    val <- 1/K*(trSigma +
-                  trSigma*(pracma::quadinf(integrand, xa = 0, xb = Inf)$Q))))
+    val <- 1 / K *
+      (trSigma + trSigma * (pracma::quadinf(integrand, xa = 0, xb = Inf)$Q))))
 
   return(val)
 }
@@ -180,8 +180,8 @@ calc.dimmery.risk <- function(tau.hat, Sigma.hat)
 
   # return the integral
   invisible(capture.output(
-    val <- 1/K*(trSigma +
-                  (pracma::quadinf(integrand, xa = 0, xb = Inf)$Q))))
+    val <- 1 / K *
+      (trSigma + (pracma::quadinf(integrand, xa = 0, xb = Inf)$Q))))
 
   return(val)
 }

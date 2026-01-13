@@ -20,6 +20,7 @@ library(patchwork)
 library(purrr)
 library(tidyverse)
 library(Rcpp)
+library(RColorBrewer)
 library(expm)
 
 # local
@@ -53,22 +54,18 @@ save.run <- FALSE
 # generate plot?
 gen.plot <- TRUE
 
-# whether to compare multiple strategies
-compare.strategies <- TRUE
-
-### strategies
-# the actual risk function (see below for options)
+### treatment allocation strategies (risk function)
 riskFunctions <- list(calc_stein_min_risk, calc.neyman.risk, "cr")
 # the name of the risk function (for saving out the run and for the plot)
 risk.function.names <- list("stein.min", "neyman", "cr")
 
-# IF comparing strategies,
-# for simplicity, only pick 2 estimators
-# see below for options
+## estimators
 estimators <- c("sm", "dm")
 
 # the name of the parameters set (for saving out the run)
-params.set <- "worstney"
+params.set <- "case1"
+
+# Case 1: Low-variance potential outcomes
 
 # Reference: list of risk functions
 #   calc.stein.min.risk, calc.bock.risk,
@@ -106,21 +103,37 @@ N <- n.k * (K + 1)
 
 # size of first batch
 # for risk minimization: start sequential after first batch
-b1 <- K * 4
+b1 <- 30
 
 # mean of control group
 mu0 <- 0
 
-# Omega = TRUE covariance matrix of potential outcomes
+# Omega: true covariance matrix of potential outcomes
 # this should be diagonal
+
+# Case 1
+# Omega <- diag(rep(1, K + 1), nrow = K + 1, ncol = K + 1)
+# Case 2
+# Omega <- diag(rep(10, K + 1), nrow = K + 1, ncol = K + 1)
+# Case 3
+Omega <- diag(rep(100, K + 1), nrow = K + 1, ncol = K + 1)
+
 # Omega <- diag(runif(K + 1, 50, 100))
-Omega <- diag(seq(from = 5, to = 150, length = K + 1))
+# Omega <- diag(seq(from = 5, to = 150, length = K + 1))
 # Omega <- diag(c(100, seq(from = 5, to = 150, length = K)))
 
-# true treatment effect
-# tau <- mvrnorm(1, mu = c(rep(2, K)), Sigma = Sigma)
+# tau: true treatment effect
+
+# Case 1
+# tau <- c(rep(1 / sqrt(K), K))
+# Case 2
+# tau <- c(rep(1 / sqrt(K), K))
+# Case 3
+tau <- c(rep(1 / sqrt(K), K))
+
+# tau <- mvrnorm(1, mu = c(rep(1 / sqrt(K), K)), Sigma = Omega)
 # worst case direction for Neyman allocation
-tau <- eigen(sqrt(Omega[-1, -1]) + sqrt(Omega[1, 1]/K))$vectors[,1]
+# tau <- eigen(sqrt(Omega[-1, -1]) + sqrt(Omega[1, 1]/K))$vectors[,1]
 
 ##################################################
 # Simulate
@@ -156,41 +169,29 @@ for (i in 1:length(riskFunctions))
 
 if (gen.plot)
 {
-  if (!compare.strategies)
+  # calculate mean MSE trajectory across iteration runs
+  exp.mean.trajectories <- lapply(all.results, calc.mean.trajectory)
+
+  # construct column names to select based
+  # on selected estimators and assignment
+  construct.col <- function(x)
   {
-    # calculate mean MSE trajectory across iteration runs
-    plot.data.wide <- calc.mean.trajectory(all.results[[1]])
-
-    # convert to long for plotting
-    plot.data.long <- gen.plot.data.long(plot.data.wide)
-
-    # generate plot
-    mse.path.plot <- gen.mse.path.plot(plot.data.long)
-  } else
-  {
-    # calculate mean MSE trajectory across iteration runs
-    exp.mean.trajectories <- lapply(all.results, calc.mean.trajectory)
-
-    # construct column names to select based
-    # on selected estimators and assignment
-    construct.col <- function(x)
-    {
-      paste("mse", x, "mean", sep = ".")
-    }
-    mse.cols <- unname(sapply(estimators, construct.col))
-
-    plot.data.wide <- bind_rows(exp.mean.trajectories) %>%
-      dplyr::select(all_of(c("unit.id", "risk", mse.cols)))
-
-    plot.data.long <- gen.plot.data.long(plot.data.wide)
-
-    # plot results
-    mse.path.plot <- gen.mse.path.plot(
-      plot.data.long,
-      linetype.variable = "estimator",
-      colour.variable = "risk"
-    )
+    paste("mse", x, "mean", sep = ".")
   }
+  mse.cols <- unname(sapply(estimators, construct.col))
+
+  plot.data.wide <- bind_rows(exp.mean.trajectories) %>%
+    dplyr::select(all_of(c("unit.id", "risk", mse.cols)))
+
+  plot.data.long <- gen.plot.data.long(plot.data.wide)
+
+  # plot results
+  mse.path.plot <- gen.mse.path.plot(
+    plot.data.long,
+    linetype.variable = "estimator",
+    color.variable = "risk"
+  )
+
   print(mse.path.plot)
 }
 

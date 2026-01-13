@@ -2,6 +2,8 @@
 # plots
 ##################################################################
 
+plot.colors <- brewer.pal(3, "Dark2")
+
 ############################
 # convert from wide data to long data
 ############################
@@ -27,46 +29,49 @@ gen.plot.data.long <- function(plot.data.wide)
 # burn.in = only plot values after the burn-in period
 gen.mse.path.plot <- function(
     plot.data.long,
-    linetype.variable = NA,
-    colour.variable = "estimator",
+    linetype.variable = "estimator",
+    color.variable = "risk",
     log.mse = FALSE,
     annotate.text = NULL,
     burn.in = 100
 )
 {
+  # linetype.variable = "estimator"
+  # color.variable = "risk"
+
+  # remove burn-in
   plot.data.long <- plot.data.long %>%
-    # remove burn-in
     filter(unit.id > burn.in)
 
-  if (!is.na(linetype.variable))
-  {
-    if (!log.mse)
-    {
-      mse.path.plot <-
-        ggplot(plot.data.long, aes(x = unit.id, y = mse,
-                                   colour = !!as.name(colour.variable),
-                                   linetype = !!as.name(linetype.variable)))
-    } else
-    {
-      mse.path.plot <-
-        ggplot(plot.data.long, aes(x = unit.id, y = log(mse),
-                                   colour = !!as.name(colour.variable),
-                                   linetype = !!as.name(linetype.variable)))
-    }
-
-    mse.path.plot <- mse.path.plot +
-      geom_line() +
-      ggtitle("MSE trajectory") +
-      xlab("Unit") + ylab("MSE")
-  } else
+  if (!log.mse)
   {
     mse.path.plot <-
       ggplot(plot.data.long, aes(x = unit.id, y = mse,
-                                 colour = !!as.name(colour.variable))) +
-      geom_line() +
-      ggtitle("MSE trajectory") +
-      xlab("Unit") + ylab("MSE")
+                                 color = !!as.name(color.variable),
+                                 linetype = !!as.name(linetype.variable)))
+  } else
+  {
+    mse.path.plot <-
+      ggplot(plot.data.long, aes(x = unit.id, y = log(mse),
+                                 color = !!as.name(color.variable),
+                                 linetype = !!as.name(linetype.variable)))
   }
+
+  mse.path.plot <- mse.path.plot +
+    geom_line() +
+    ggtitle("MSE trajectory") +
+    xlab("Unit in trial") + ylab("Mean Squared Error") +
+    theme_minimal() +
+    scale_linetype_manual(
+      name = "Estimator",
+      labels = c(expression(paste(hat(tau), " (Diff means)")),
+                 expression(paste(hat(delta)[S], " (Shrinker)"))),
+      values = c(1, 2)
+    ) +
+    scale_color_manual(
+      name = "Assignment\nmethod",
+      labels = c("Complete\nrandomization", "Neyman", "Stein min"),
+      values = plot.colors)
 
   if (!is.null(annotate.text))
   {
