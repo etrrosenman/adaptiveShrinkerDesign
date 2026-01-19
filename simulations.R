@@ -14,14 +14,16 @@
 # install.packages(c("Rcpp", "RcppArmadillo",
 # "RcppEigen", "RcppNumerical", "BH"))
 
+library(expm)
 library(here)
 library(MASS)
 library(patchwork)
+library(pracma)
 library(purrr)
 library(tidyverse)
 library(Rcpp)
 library(RColorBrewer)
-library(expm)
+
 
 # local
 codedir <- here::here()
@@ -37,7 +39,7 @@ source(paste0(codedir, "/R/sim_functions.R"))
 source(paste0(codedir, "/R/sim_helpers.R"))
 source(paste0(codedir, "/R/sim_helpers_risk.R"))
 source(paste0(codedir, "/R/sim_plots.R"))
-sourceCpp(paste0(codedir, "/R/sim_helpers_risk.cpp"))
+# sourceCpp(paste0(codedir, "/R/sim_helpers_risk.cpp"))
 
 # set up unique run name for file names
 time.start <- Sys.time()
@@ -49,23 +51,24 @@ run <- format(time.start, format = '%Y%m%d_%H%M%S')
 ##################################################
 
 # save out this run?
-save.run <- FALSE
+save.run <- TRUE
 
 # generate plot?
 gen.plot <- TRUE
 
 ### treatment allocation strategies (risk function)
-riskFunctions <- list(calc_stein_min_risk, calc.neyman.risk, "cr")
-# the name of the risk function (for saving out the run and for the plot)
-risk.function.names <- list("stein.min", "neyman", "cr")
+# riskFunctions <- list(calc_stein_min_risk, calc_bock_risk,
+#                      calc_dimmery_risk, calc.neyman.risk, "cr")
+riskFunctions <- list("stein.min" = calc.stein.min.risk,
+                      "bock" = calc.bock.risk,
+                      "neyman" = calc.neyman.risk,
+                      "cr" = "cr")
 
 ## estimators
-estimators <- c("sm", "dm")
+estimators <- c("sm", "bk", "di", "dm")
 
 # the name of the parameters set (for saving out the run)
-params.set <- "case1"
-
-# Case 1: Low-variance potential outcomes
+params.set <- "test"
 
 # Reference: list of risk functions
 #   calc.stein.min.risk, calc.bock.risk,
@@ -77,6 +80,11 @@ params.set <- "case1"
 # Reference: list of estimators
 #   difference in means (dm), bock (bk),
 #   stein min (sm), dimmery (di)
+
+# Cases
+# case 1: low variance
+# case 2: medium variance
+# case 3: high variance
 
 ##################################################
 # DGP parameters
@@ -116,7 +124,8 @@ mu0 <- 0
 # Case 2
 # Omega <- diag(rep(10, K + 1), nrow = K + 1, ncol = K + 1)
 # Case 3
-Omega <- diag(rep(100, K + 1), nrow = K + 1, ncol = K + 1)
+# Omega <- diag(rep(100, K + 1), nrow = K + 1, ncol = K + 1)
+Omega <- diag(runif(K + 1, 50, 150), nrow = K + 1, ncol = K + 1)
 
 # Omega <- diag(runif(K + 1, 50, 100))
 # Omega <- diag(seq(from = 5, to = 150, length = K + 1))
@@ -124,12 +133,11 @@ Omega <- diag(rep(100, K + 1), nrow = K + 1, ncol = K + 1)
 
 # tau: true treatment effect
 
-# Case 1
+# Case 1, Case 2, Case 3
 # tau <- c(rep(1 / sqrt(K), K))
-# Case 2
-# tau <- c(rep(1 / sqrt(K), K))
-# Case 3
-tau <- c(rep(1 / sqrt(K), K))
+tau <- c(runif(K, 0, 1))
+# make sure norm is 1
+tau <- tau / sqrt(sum(tau^2))
 
 # tau <- mvrnorm(1, mu = c(rep(1 / sqrt(K), K)), Sigma = Omega)
 # worst case direction for Neyman allocation
@@ -154,13 +162,15 @@ for (i in 1:length(riskFunctions))
   )
 
   exp.results <- exp.results %>%
-    add_column(risk = risk.function.names[[i]], .before = "iter.id")
+    add_column(risk = names(riskFunctions)[i], .before = "iter.id")
 
   # structure: a list where each component corresponds to a risk function,
   # and contains a tibble with all the experiment results
   # for that risk function
   # each tibble contains results for all estimators
   all.results[[i]] <- exp.results
+
+  print(i)
 }
 
 ##################################################
@@ -189,7 +199,8 @@ if (gen.plot)
   mse.path.plot <- gen.mse.path.plot(
     plot.data.long,
     linetype.variable = "estimator",
-    color.variable = "risk"
+    color.variable = "risk",
+    log.mse = TRUE
   )
 
   print(mse.path.plot)
@@ -212,7 +223,7 @@ if (save.run)
     mu0 = mu0,
     tau = tau,
     Omega = Omega,
-    risk.function.names = risk.function.names
+    risk.function.names = names(riskFunctions)
   )
   params.filename <- paste0("params_", run, ".rds")
   saveRDS(params, file = paste0(params.filedir, params.filename))
@@ -225,6 +236,8 @@ if (save.run)
   if (gen.plot)
   {
     plot.filename <- paste0("plot_", run, ".png")
-    ggsave(filename = paste0(params.filedir, plot.filename), mse.path.plot)
+    ggsave(filename = paste0(params.filedir, plot.filename),
+           mse.path.plot,
+           width = 8, height = 6)
   }
 }

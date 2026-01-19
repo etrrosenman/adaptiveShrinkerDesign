@@ -1,3 +1,8 @@
+##################################################################
+# evaluate a simulation that has already been run
+# example: re-generate the plot
+##################################################################
+
 params.set <- "worstney2"
 # run <- "20250723_163518"
 

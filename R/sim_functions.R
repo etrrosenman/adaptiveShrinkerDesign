@@ -211,7 +211,7 @@ evaluate.iter <- function(tau, tau.hat.dm.list, Sigma.hat.dm.list)
   # Dimmery estimator
   delta.d.compound.mse <- calc.compound.mse(est.delta.d)
 
-  # stein-min estimator
+  # Stein-min estimator
   delta.s.compound.mse <- calc.compound.mse(est.delta.s)
 
   return(list(mse.dm = tau.hat.dm.compound.mse,

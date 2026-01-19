@@ -2,7 +2,22 @@
 # plots
 ##################################################################
 
-plot.colors <- brewer.pal(3, "Dark2")
+plot.colors <- brewer.pal(4, "Dark2")
+
+# convert names to nice labels
+risk.labels <- tibble(
+  risk = c("stein.min", "bock", "dimmery",
+           "neyman", "cr"),
+  plot.label = c("Stein min", "Bock", "Dimmery",
+                 "Neyman", "Complete\nrandomization")
+)
+estimator.labels <- tibble(
+  estimator = c("dm", "sm", "bk", "di"),
+  plot.label = c(expression(paste(hat(tau), " (Diff means)")),
+                 expression(paste(hat(delta)[S], " (Stein)")),
+                 expression(paste(hat(delta)[B], " (Bock)")),
+                 expression(paste(hat(delta)[D], " (Dimmery)")))
+)
 
 ############################
 # convert from wide data to long data
@@ -43,6 +58,18 @@ gen.mse.path.plot <- function(
   plot.data.long <- plot.data.long %>%
     filter(unit.id > burn.in)
 
+  # for nice labelling
+  risk.functions <- sort(unique(plot.data.long$risk))
+  estimators <- sort(unique(plot.data.long$estimator))
+
+  risk.plot.labels <- risk.labels %>%
+    filter(risk %in% risk.functions) %>%
+    arrange(risk)
+
+  estimator.plot.labels <- estimator.labels %>%
+    filter(estimator %in% estimators) %>%
+    arrange(estimator)
+
   if (!log.mse)
   {
     mse.path.plot <-
@@ -59,18 +86,16 @@ gen.mse.path.plot <- function(
 
   mse.path.plot <- mse.path.plot +
     geom_line() +
-    ggtitle("MSE trajectory") +
     xlab("Unit in trial") + ylab("Mean Squared Error") +
     theme_minimal() +
     scale_linetype_manual(
       name = "Estimator",
-      labels = c(expression(paste(hat(tau), " (Diff means)")),
-                 expression(paste(hat(delta)[S], " (Shrinker)"))),
-      values = c(1, 2)
+      labels = estimator.labels$plot.label,
+      values = seq(1:length(estimators))
     ) +
     scale_color_manual(
       name = "Assignment\nmethod",
-      labels = c("Complete\nrandomization", "Neyman", "Stein min"),
+      labels = risk.plot.labels$plot.label,
       values = plot.colors)
 
   if (!is.null(annotate.text))

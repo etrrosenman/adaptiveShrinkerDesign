@@ -1,5 +1,5 @@
 ##################################################################
-# conditions when each estimator "kicks in"
+# conditions when each estimator "kicks in" (dominates)
 ##################################################################
 
 library(testthat)

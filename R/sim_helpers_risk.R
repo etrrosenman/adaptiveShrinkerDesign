@@ -92,6 +92,10 @@ calc.bock.risk <- function(tau.hat, Sigma.hat)
 calc.stein.min.risk <- function(tau.hat, Sigma.hat)
 {
 
+  # debug
+  # tau.hat <- vals$tau.hat
+  # Sigma.hat <- vals$Sigma.hat
+
   # component functions
   f <- function(t) {
     det(diag(K) + 2 * t * B)^(-1/2)
@@ -113,7 +117,7 @@ calc.stein.min.risk <- function(tau.hat, Sigma.hat)
   }
 
   # compute preliminaries
-  xi <- solve(sqrtm(Sigma.hat)) %*% tau.hat
+  xi <- solve(expm:::sqrtm(Sigma.hat)) %*% tau.hat
   K <- length(xi)
 
   # construct the matrices
@@ -163,7 +167,7 @@ calc.dimmery.risk <- function(tau.hat, Sigma.hat)
   }
 
   # compute preliminaries
-  sigmaRoot <- sqrtm(Sigma.hat)
+  sigmaRoot <- expm:::sqrtm(Sigma.hat)
   diagSigma <- diag(diag(Sigma.hat))
   xi <- solve(sigmaRoot) %*% tau.hat
   K <- length(xi)
