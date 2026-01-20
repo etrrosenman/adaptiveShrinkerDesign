@@ -83,17 +83,3 @@ cbind(
       calc.risk.wrapper(stein.min$optimum, mu, V, calc_stein_min_risk),
       calc.risk.wrapper(dimmery$optimum, mu, V, calc_dimmery_risk))
 )
-
-# time the computations
-microbenchmark::microbenchmark({
-  calc.risk.wrapper(neyman, mu, V, calc_bock_risk)
-}, times = 1e4)
-
-microbenchmark::microbenchmark({
-  calc.risk.wrapper(neyman, mu, V, calc_stein_min_risk)
-}, times = 1e4)
-
-microbenchmark::microbenchmark({
-  calc.risk.wrapper(neyman, mu, V, calc_dimmery_risk)
-}, times = 1e4)
-
