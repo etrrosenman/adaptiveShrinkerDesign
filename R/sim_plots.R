@@ -2,7 +2,7 @@
 # plots
 ##################################################################
 
-plot.colors <- brewer.pal(4, "Dark2")
+plot.colors <- brewer.pal(5, "Dark2")
 
 # convert names to nice labels
 risk.labels <- tibble(
@@ -38,7 +38,7 @@ gen.plot.data.long <- function(plot.data.wide)
 
 
 ############################
-# plot a single trajectory
+# plot the mean trajectories
 ############################
 
 # burn.in = only plot values after the burn-in period
@@ -112,13 +112,51 @@ gen.mse.path.plot <- function(
 }
 
 ############################
+# compare positive parts
+############################
+
+gen.mse.pos.plot <- function(
+    plot.data.long,
+    log.mse = FALSE,
+    burn.in = 100
+)
+{
+
+  # remove burn-in
+  plot.data.long <- plot.data.long %>%
+    filter(unit.id > burn.in)
+
+  if (!log.mse)
+  {
+    mse.path.plot <-
+      ggplot(plot.data.long, aes(x = unit.id, y = mse,
+                                 color = estimator,
+                                 linetype = pos.part))
+  } else
+  {
+    mse.path.plot <-
+      ggplot(plot.data.long, aes(x = unit.id, y = mse,
+                                 color = estimator,
+                                 linetype = pos.part))
+  }
+
+  mse.path.plot <- mse.path.plot +
+    geom_line() +
+    xlab("Unit in trial") + ylab("Mean Squared Error") +
+    theme_minimal()
+
+  return(mse.path.plot)
+}
+
+
+############################
 # calculate a mean trajectory
 # across multiple iterations
 ############################
 
 calc.mean.trajectory <- function(exp.results)
 {
-  # take averages
+  # take means across iterations
   mean.data <- exp.results %>%
     dplyr::select(unit.id, risk, starts_with("mse")) %>%
     group_by(unit.id, risk) %>%

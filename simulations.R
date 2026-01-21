@@ -39,7 +39,7 @@ source(paste0(codedir, "/R/sim_functions.R"))
 source(paste0(codedir, "/R/sim_helpers.R"))
 source(paste0(codedir, "/R/sim_helpers_risk.R"))
 source(paste0(codedir, "/R/sim_plots.R"))
-# sourceCpp(paste0(codedir, "/R/sim_helpers_risk.cpp"))
+sourceCpp(paste0(codedir, "/R/sim_helpers_risk.cpp"))
 
 # set up unique run name for file names
 time.start <- Sys.time()
@@ -51,18 +51,26 @@ run <- format(time.start, format = '%Y%m%d_%H%M%S')
 ##################################################
 
 # save out this run?
-save.run <- TRUE
+save.run <- FALSE
 
 # generate plot?
-gen.plot <- TRUE
+gen.plot <- FALSE
+
+# compare positive part
+compare.pos.part <- TRUE
 
 ### treatment allocation strategies (risk function)
-# riskFunctions <- list(calc_stein_min_risk, calc_bock_risk,
-#                      calc_dimmery_risk, calc.neyman.risk, "cr")
-riskFunctions <- list("stein.min" = calc.stein.min.risk,
-                      "bock" = calc.bock.risk,
-                      "neyman" = calc.neyman.risk,
-                      "cr" = "cr")
+# riskFunctions <- list("stein.min" = calc.stein.min.risk,
+#                       "bock" = calc.bock.risk,
+#                       "dimmery" = calc.dimmery.risk,
+#                       "neyman" = calc.neyman.risk,
+#                       "cr" = "cr")
+# riskFunctions <- list("stein.min" = calc_stein_min_risk,
+#                       "bock" = calc_bock_risk,
+#                       "dimmery" = calc_dimmery_risk,
+#                       "neyman" = calc.neyman.risk,
+#                       "cr" = "cr")
+riskFunctions <- list("stein.min" = calc_stein_min_risk)
 
 ## estimators
 estimators <- c("sm", "bk", "di", "dm")
@@ -101,11 +109,11 @@ seed <- as.numeric(as.character(format(time.start, format = '%d%H%M%S')))
 n.iters <- 2
 
 # number of active treatments
-K <- 6
+K <- 3
 # total treatments = K + 1
 
 # number of units in each arm
-n.k <- 100
+n.k <- 50
 # number of units in each iteration
 N <- n.k * (K + 1)
 
@@ -118,14 +126,14 @@ mu0 <- 0
 
 # Omega: true covariance matrix of potential outcomes
 # this should be diagonal
+Omega <- diag(runif(K + 1, 0, 1), nrow = K + 1, ncol = K + 1)
 
 # Case 1
-# Omega <- diag(rep(1, K + 1), nrow = K + 1, ncol = K + 1)
+# Omega <- Omega * (K /sum(diag(Omega)))
 # Case 2
-# Omega <- diag(rep(10, K + 1), nrow = K + 1, ncol = K + 1)
+# Omega <- Omega * (K * 10 /sum(diag(Omega)))
 # Case 3
-# Omega <- diag(rep(100, K + 1), nrow = K + 1, ncol = K + 1)
-Omega <- diag(runif(K + 1, 50, 150), nrow = K + 1, ncol = K + 1)
+Omega <- Omega * (K * 100 /sum(diag(Omega)))
 
 # Omega <- diag(runif(K + 1, 50, 100))
 # Omega <- diag(seq(from = 5, to = 150, length = K + 1))
@@ -177,10 +185,70 @@ for (i in 1:length(riskFunctions))
 # Plot
 ##################################################
 
-if (gen.plot)
+if (compare.pos.part)
+{
+  calc.mean.pos.trajectory <- function(exp.results)
+  {
+    mean.data <- exp.results %>%
+      dplyr::select(unit.id, risk, starts_with("mse")) %>%
+      group_by(unit.id, risk) %>%
+      summarise(mse.dm.mean = mean(mse.dm),
+                mse.bk.mean = mean(mse.bk),
+                mse.di.mean = mean(mse.di),
+                mse.sm.mean = mean(mse.sm),
+                mse.bk.pos.mean = mean(mse.bk.pos),
+                mse.di.pos.mean = mean(mse.di.pos),
+                mse.sm.pos.mean = mean(mse.sm.pos))
+    return(mean.data)
+  }
+
+  # calculate mean MSE trajectory across iteration runs
+  exp.mean.trajectories <- lapply(all.results,
+                                  calc.mean.pos.trajectory)
+
+  # construct column names to select based
+  # on selected estimators and assignment
+  construct.col.pos <- function(x, pos.part = FALSE)
+  {
+    if (!pos.part)
+    {
+      paste("mse", x, "mean", sep = ".")
+    } else
+    {
+      paste("mse", x, "pos", "mean", sep = ".")
+    }
+  }
+  mse.cols <- unname(sapply(estimators, construct.col, pos.part = FALSE))
+  mse.pos.cols <- unname(sapply(estimators, construct.col, pos.part = TRUE))
+  # no positive part for difference in means
+  mse.pos.cols <- mse.pos.cols[!(mse.pos.cols %in% "mse.dm.pos.mean")]
+
+  plot.data.wide <- bind_rows(exp.mean.trajectories) %>%
+    dplyr::select(all_of(c("unit.id", "risk", mse.cols, mse.pos.cols)))
+
+  plot.data.long <- plot.data.wide %>%
+    pivot_longer(!c(unit.id, risk),
+                 names_to = "type",
+                 values_to = "mse") %>%
+    # split out risk function from estimator type
+    mutate(estimator = substr(type, 5, 6),
+           pos.part = grepl("pos", type))
+
+  # plot results
+  mse.path.plot <- gen.mse.pos.plot(
+    plot.data.long,
+    log.mse = TRUE
+  )
+
+  print(mse.path.plot)
+
+}
+
+if (gen.plot & !compare.pos.part)
 {
   # calculate mean MSE trajectory across iteration runs
-  exp.mean.trajectories <- lapply(all.results, calc.mean.trajectory)
+  exp.mean.trajectories <- lapply(all.results,
+                                  calc.mean.trajectory)
 
   # construct column names to select based
   # on selected estimators and assignment

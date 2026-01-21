@@ -57,7 +57,7 @@ private:
   const vec xi;     // Sigma^{-1/2} tau_hat
   const int K;
   const double xi_norm2;
-  
+
 public:
   Integrand_delta_s(double trSigma_,
                     const mat& A_,
@@ -67,37 +67,37 @@ public:
                     const vec& xi_)
     : trSigma(trSigma_), A(A_), B(B_), V(V_), evals(evals_), xi(xi_),
       K(xi_.n_elem), xi_norm2(dot(xi_, xi_)) {}
-  
+
   double operator()(const double& t) const {
     // term = I + 2 t B
     mat term = eye<mat>(K, K) + 2.0 * t * B;
-    
+
     // f(t) = det(term)^(-1/2) computed stably via log_det
     double sign = 0.0, logdet = 0.0;
     log_det(logdet, sign, term);
     // For SPD term, sign should be +1; if not, return 0 to avoid NaNs
     if (sign <= 0.0) return 0.0;
     double f_t = std::exp(-0.5 * logdet);
-    
+
     // g(t) = exp( 0.5 * xi' term^{-1} xi - 0.5 * xi'xi )
     // Compute xi' term^{-1} xi without forming inv(term)
     vec sol = solve(term, xi);              // term * sol = xi
     double quad = dot(xi, sol);
     double g_t = std::exp(0.5 * quad - 0.5 * xi_norm2);
-    
+
     // L(t) = ( V * sqrt(I + 2 t D) * V' )^{-1}
     //      = V * diag(1/sqrt(1 + 2 t evals)) * V'
     vec inv_sqrt = 1.0 / sqrt(1.0 + 2.0 * t * evals);
     mat L = V * diagmat(inv_sqrt) * V.t();
-    
+
     // R = L' A L (but L is symmetric here)
     mat R = L * A * L;
-    
+
     // xi_tilde = L' xi = L xi
     vec xi_tilde = L * xi;
-    
+
     double h_t = trace(R) + as_scalar(xi_tilde.t() * R * xi_tilde);
-    
+
     // integrand: 4 f g h t - trSigma f g
     return 4.0 * f_t * g_t * h_t * t - trSigma * f_t * g_t;
   }
@@ -107,27 +107,27 @@ public:
 // [[Rcpp::export]]
 double calc_stein_min_risk(const arma::vec& tau_hat,
                            const arma::mat& Sigma_hat) {
-  
+
   const int K = tau_hat.n_elem;
-  
+
   // xi = Sigma^{-1/2} tau_hat
   // (Sigma_hat should be SPD; sqrtmat_sympd requires symmetric PD)
   mat Sigma_sqrt = sqrtmat_sympd(Sigma_hat);
   vec xi = solve(Sigma_sqrt, tau_hat); // Sigma_sqrt * xi = tau_hat
-  
+
   // A = Sigma^T Sigma, B = Sigma, trSigma
   mat A = Sigma_hat.t() * Sigma_hat;
   mat B = Sigma_hat;
   double trSigma = trace(Sigma_hat);
-  
+
   // Eigen decomposition of symmetric B
   vec evals;
   mat V;
   eig_sym(evals, V, B); // evals ascending
-  
+
   // Integrate from 0 to Inf
   Integrand_delta_s integrand(trSigma, A, B, V, evals, xi);
-  
+
   double err_est = NA_REAL;
   int err_code = 0;
   double integral = integrate(integrand,
@@ -135,15 +135,10 @@ double calc_stein_min_risk(const arma::vec& tau_hat,
                               std::numeric_limits<double>::infinity(),
                               err_est,
                               err_code);
-  
+
   // Match your R return: (1/K) * (trSigma + trSigma * integral)
   return (1.0 / static_cast<double>(K)) * (trSigma + trSigma * integral);
 }
-
-
-/* ********************************************
- *      DIMMERY ESTIMATOR RISK FUNCTION       *
- *.****************************************** */
 
 /* ********************************************
  *      DIMMERY ESTIMATOR RISK FUNCTION       *
@@ -152,7 +147,7 @@ double calc_stein_min_risk(const arma::vec& tau_hat,
 // f(t) = det(I + 2 t B)^(-1/2)
 double f(double t, const mat& B, int K) {
   mat M = eye(K, K) + 2.0 * t * B;
-  
+
   double sign = 0.0;
   double logdet = 0.0;
   log_det(logdet, sign, M);          // stable log(det(M))
@@ -163,11 +158,11 @@ double f(double t, const mat& B, int K) {
 // g(t) = exp( 0.5 * xi^T (I + 2 t B)^{-1} xi - 0.5 * xi^T xi )
 double g(double t, const vec& xi, const mat& B, int K) {
   mat M = eye(K, K) + 2.0 * t * B;
-  
+
   // compute q = xi^T M^{-1} xi without forming inv(M)
   vec z = solve(M, xi);
   double quad = dot(xi, z);
-  
+
   return std::exp(0.5 * (quad - dot(xi, xi)));
 }
 
@@ -178,13 +173,13 @@ double g(double t, const vec& xi, const mat& B, int K) {
 double h(double t, const mat& A, const mat& V, const vec& D, const vec& xi, int K) {
   vec s = sqrt(1.0 + 2.0 * t * D);          // elementwise; length K
   mat S = V * diagmat(s) * V.t();           // V diag(s) V^T
-  
+
   // L = inv(S) but more stable:
   mat L = solve(S, eye(K, K));
-  
+
   mat R = L.t() * A * L;
   vec xi_tilde = L.t() * xi;
-  
+
   return trace(R) + as_scalar(xi_tilde.t() * R * xi_tilde);
 }
 
@@ -195,12 +190,12 @@ private:
   mat B, A_1, A_2, V;
   vec xi, D;
   double sum_diagSigmaSq;
-  
+
 public:
   Integrand(int K_, const mat& B_, const mat& A_1_, const mat& A_2_,
             const mat& V_, const vec& xi_, const vec& D_, double sum_diagSigmaSq_)
     : K(K_), B(B_), A_1(A_1_), A_2(A_2_), V(V_), xi(xi_), D(D_), sum_diagSigmaSq(sum_diagSigmaSq_) {}
-  
+
   double operator()(const double& t) const {
     double fg = f(t, B, K) * g(t, xi, B, K);
     return (K - 2.0) * (K - 2.0) * fg * h(t, A_1, V, D, xi, K) * t
@@ -211,29 +206,29 @@ public:
 
 // [[Rcpp::export]]
 double calc_dimmery_risk(const vec& tau_hat, const mat& Sigma_hat) {
-  
+
   mat sigmaRoot = sqrtmat_sympd(Sigma_hat);
   vec xi = solve(sigmaRoot, tau_hat);
   int K = xi.n_elem;
-  
+
   mat diagSigma = diagmat(Sigma_hat);                 // diag(diag(Sigma_hat))
   mat A_1 = sigmaRoot * (diagSigma * diagSigma) * sigmaRoot;
   mat A_2 = sigmaRoot * (diagSigma * Sigma_hat) * sigmaRoot;
-  
+
   double trSigma   = trace(diagSigma);
   double trSigmaSq = trace(diagSigma * diagSigma);    // sum(diagSigma^2) in R
-  
+
   // CRITICAL FIX: symmetric eigendecomposition (matches R's eigen() for symmetric matrices)
   vec D;
   mat V;
   eig_sym(D, V, Sigma_hat);
-  
+
   Integrand integrand(K, Sigma_hat, A_1, A_2, V, xi, D, trSigmaSq);
-  
+
   double err_est = NA_REAL;
   int err_code = 0;
-  
+
   double integral_value = integrate(integrand, 0.0, INFINITY, err_est, err_code);
-  
+
   return (1.0 / K) * (trSigma + integral_value);
 }

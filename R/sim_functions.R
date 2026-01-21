@@ -7,7 +7,8 @@
 # run iteration given a set of potential outcomes
 ############################
 
-run.iter <- function(iter.id, N, mu0, tau, Omega, b1, riskFunction,
+run.iter <- function(iter.id, N, mu0, tau, Omega, b1,
+                     riskFunction,
                      print.progress = TRUE)
 {
 
@@ -18,7 +19,9 @@ run.iter <- function(iter.id, N, mu0, tau, Omega, b1, riskFunction,
   # sequential (risk minimization) experiment
   out.iter.rm <- run.rm(Y, b1, riskFunction, print.progress)
   out.mse.rm <- evaluate.iter(
-    tau, out.iter.rm$tau.hat.dm.list, out.iter.rm$Sigma.hat.dm.list
+    tau,
+    out.iter.rm$tau.hat.dm.list,
+    out.iter.rm$Sigma.hat.dm.list
   )
 
   iter.data.rm        <- out.iter.rm$iter.data
@@ -26,6 +29,10 @@ run.iter <- function(iter.id, N, mu0, tau, Omega, b1, riskFunction,
   iter.data.rm$mse.bk <- out.mse.rm$mse.bk
   iter.data.rm$mse.sm <- out.mse.rm$mse.sm
   iter.data.rm$mse.di <- out.mse.rm$mse.di
+  # positive parts
+  iter.data.rm$mse.bk.pos <- out.mse.rm$mse.bk.pos
+  iter.data.rm$mse.sm.pos <- out.mse.rm$mse.sm.pos
+  iter.data.rm$mse.di.pos <- out.mse.rm$mse.di.pos
 
   exp.data <- iter.data.rm %>%
     mutate(iter.id = iter.id) %>%
@@ -52,7 +59,8 @@ run.experiment <- function(
   # run across all iterations
   exp.results <- purrr::map(
     1:n.iters,
-    ~run.iter(.x, N, mu0, tau, Omega, b1, riskFunction, print.progress),
+    ~run.iter(.x, N, mu0, tau, Omega, b1,
+              riskFunction, print.progress),
     .progress = TRUE
   ) %>%
   list_rbind()
@@ -193,12 +201,12 @@ evaluate.iter <- function(tau, tau.hat.dm.list, Sigma.hat.dm.list)
 
   # est.function = function used to estimate treatment effect vector tau
   # example: the bock estimating function
-  calc.compound.mse <- function(est.function)
+  calc.compound.mse <- function(est.function, pos.part)
   {
     delta.list <- map2(
       tau.hat.dm.list,
       Sigma.hat.dm.list,
-      ~est.function(tau.hat.dm = .x, Sigma.hat.dm = .y)
+      ~est.function(tau.hat.dm = .x, Sigma.hat.dm = .y, pos.part)
     )
     delta.mse <- calc.mse.wrapper(delta.list, tau)
     delta.compound.mse <- rowSums(delta.mse)
@@ -206,16 +214,22 @@ evaluate.iter <- function(tau, tau.hat.dm.list, Sigma.hat.dm.list)
   }
 
   # Bock estimator
-  delta.b.compound.mse <- calc.compound.mse(est.delta.b)
+  delta.b.compound.mse <- calc.compound.mse(est.delta.b, pos.part = FALSE)
+  delta.b.pos.compound.mse <- calc.compound.mse(est.delta.b, pos.part = TRUE)
 
   # Dimmery estimator
-  delta.d.compound.mse <- calc.compound.mse(est.delta.d)
+  delta.d.compound.mse <- calc.compound.mse(est.delta.d, pos.part = FALSE)
+  delta.d.pos.compound.mse <- calc.compound.mse(est.delta.d, pos.part = TRUE)
 
   # Stein-min estimator
-  delta.s.compound.mse <- calc.compound.mse(est.delta.s)
+  delta.s.compound.mse <- calc.compound.mse(est.delta.s, pos.part = FALSE)
+  delta.s.pos.compound.mse <- calc.compound.mse(est.delta.s, pos.part = TRUE)
 
   return(list(mse.dm = tau.hat.dm.compound.mse,
               mse.bk = delta.b.compound.mse,
               mse.di = delta.d.compound.mse,
-              mse.sm = delta.s.compound.mse))
+              mse.sm = delta.s.compound.mse,
+              mse.bk.pos = delta.b.pos.compound.mse,
+              mse.di.pos = delta.d.pos.compound.mse,
+              mse.sm.pos = delta.s.pos.compound.mse))
 }
