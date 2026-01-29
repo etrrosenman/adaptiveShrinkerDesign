@@ -1,115 +1,172 @@
 rm(list = ls())
 
-# --- Libraries / your code ---
-suppressPackageStartupMessages({
-  library(tidyverse)
-  library(glue)
-  library(ggplot2)
-})
-
-# Your project sources
+library(tidyverse)
+library(glue)
+library(ggplot2)
 library(expm)
 Rcpp::sourceCpp("~/Documents/GitHub/adaptiveShrinkerDesign/R/sim_helpers_risk.cpp")
 source("~/Documents/GitHub/adaptiveShrinkerDesign/R/sim_helpers_risk.R")
 source("~/Documents/GitHub/adaptiveShrinkerDesign/R/sim_helpers.R")
 
-# Helpers (the file above)
+# source the helper functions and constants
 setwd("~/Documents/GitHub/adaptiveShrinkerDesign/supplementary_analyses/")
 source("sim_alloc_batch_helpers.R")
+source("data_gen_helpers.R")
+source("Constants.R")
 
-# -----------------------------
-# Output folder
-# -----------------------------
-out_dir <- "sim_alloc_plots"
+# create the output folder
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
-# -----------------------------
-# Judicious scenario grid
-# -----------------------------
-# Two K's, mostly one N (plus one larger N sanity check),
-# two hetero levels, three control regimes, three SNR levels.
-K_vals <- c(6, 10)
-N_vals <- c(1000, 2000)     # if you really want fewer, drop 2000
-hetero_vals <- c("low", "high")
-control_vals <- c("balanced", "low", "high")
-delta_vals <- c(0, 0.5, 1.0)
-
-# Replicates per cell (small, so you can pick representative plots)
-n_rep <- 2
+#############################################
+##         build the scenario grid         ##
+#############################################
 
 grid <- expand.grid(
   K = K_vals,
-  N = N_vals,
-  hetero = hetero_vals,
   control_regime = control_vals,
-  delta = delta_vals,
+  kappa = kappa_vals,
+  tau_shape = tau_shapes,
   rep = 1:n_rep,
   stringsAsFactors = FALSE
 ) %>%
   as_tibble() %>%
-  mutate(seed = 10000 + row_number())
+  mutate(
+    N = N_fixed,
+    hetero = hetero_fixed,
+    seed = 20000 + row_number()
+  )
 
-# -----------------------------
-# Run
-# -----------------------------
+###############################################
+##            run the simulations            ##
+###############################################
+
 meta <- vector("list", nrow(grid))
 
 for (i in seq_len(nrow(grid))) {
+  
   row <- grid[i, ]
   
   K <- row$K
   N <- row$N
-  hetero <- row$hetero
   control_regime <- row$control_regime
-  delta <- row$delta
+  hetero <- row$hetero
+  kappa <- row$kappa
+  tau_shape <- row$tau_shape
   seed <- row$seed
   
-  # Generate V profile + neyman + mu with target delta
+  # Generate V + Neyman + mu
   V <- make_V_profile(K, hetero = hetero, control_regime = control_regime, seed = seed)
+  V <- c(V[1], sort(V[-1], decreasing = FALSE)) # sort V so we can interrogate effects
+  
   neyman <- neyman_alloc(N, V, K)
-  mu <- make_mu_for_delta(V, neyman, K, delta_target = delta, seed = seed + 1)
+  mu <- make_mu_for_kappa_shape(V, neyman, K, kappa_target = kappa, tau_shape = tau_shape, seed = seed + 1)
   
   # Solve allocations
+  message(glue("[{i}/{nrow(grid)}] solving: K={K}, ctrl={control_regime}, kappa={kappa}, shape={tau_shape}, seed={seed}"))
   alloc_list <- solve_allocations_one(K, N, V, mu, verbose = FALSE)
   
   # Plot
-  tag <- scenario_tag(K, N, hetero, control_regime, delta, seed)
+  tag <- glue("K{K}_ctrl-{control_regime}_kappa-{kappa}_shape-{tau_shape}")
   title <- glue("Oracle allocations: K={K}, N={N}")
-  subtitle <- glue("hetero={hetero}, control={control_regime}, delta={delta}")
+  subtitle <- glue("control-regime={control_regime}, kappa={kappa}, shape={tau_shape}")
   
   p <- plot_allocations(alloc_list, K, title = title, subtitle = subtitle)
   
-  # Save camera-ready
   # ggsave(
   #   filename = file.path(out_dir, glue("{tag}.pdf")),
   #   plot = p,
   #   width = 7.0, height = 3.4, units = "in", dpi = 300
   # )
+  
   ggsave(
     filename = file.path(out_dir, glue("{tag}.png")),
     plot = p,
-    width = 7.0, height = 4.2, units = "in", dpi = 300
+    width = 7.0, height = 3.4, units = "in", dpi = 300
   )
+
+  # -----------------------------
+  # Metadata + summaries
+  # -----------------------------
+  ney_sum <- alloc_summaries(alloc_list$neyman, V, K) %>% rename_with(~paste0("neyman_", .x))
+  bck_sum <- alloc_summaries(alloc_list$bock, V, K) %>% rename_with(~paste0("bock_", .x))
+  smr_sum <- alloc_summaries(alloc_list$stein.min, V, K) %>% rename_with(~paste0("suremin_", .x))
+  dim_sum <- alloc_summaries(alloc_list$dimmery, V, K) %>% rename_with(~paste0("dimmery_", .x))
   
-  # Store metadata + a few useful summary stats
+  # True arm-1 allocations (arm 0 = control, arm 1 = first treatment)
+  # IMPORTANT: assumes alloc vectors are length K+1 with indices 1:(K+1)
+  # where index 1 is control, index 2 is treatment arm 1, ...
+  get_n1 <- function(a) as.integer(a[2])
+  
+  neyman_n1  <- get_n1(alloc_list$neyman)
+  bock_n1    <- get_n1(alloc_list$bock)
+  suremin_n1 <- get_n1(alloc_list$stein.min)
+  dimmery_n1 <- get_n1(alloc_list$dimmery)
+  
+  # Also store the full allocation vectors in long form (best for tables/plots)
+  alloc_df_i <- tibble(
+    tag = tag,
+    K = K, N = N,
+    hetero = hetero,
+    control_regime = control_regime,
+    kappa = kappa,
+    tau_shape = tau_shape,
+    seed = seed
+  ) %>%
+    tidyr::crossing(
+      method = c("neyman", "bock", "sure_min", "dimmery"),
+      arm = 0:K
+    ) %>%
+    mutate(
+      n = dplyr::case_when(
+        method == "neyman"   ~ as.integer(alloc_list$neyman[arm + 1]),
+        method == "bock"     ~ as.integer(alloc_list$bock[arm + 1]),
+        method == "sure_min" ~ as.integer(alloc_list$stein.min[arm + 1]),
+        method == "dimmery"  ~ as.integer(alloc_list$dimmery[arm + 1]),
+        TRUE ~ NA_integer_
+      ),
+      n_share = n / N
+    )
+  
+  # Scenario-level metadata row (this is what ends up in metadata.csv)
   meta[[i]] <- tibble(
     tag = tag,
     K = K, N = N,
     hetero = hetero,
     control_regime = control_regime,
-    delta = delta,
+    kappa = kappa,
+    tau_shape = tau_shape,
     seed = seed,
-    n0_neyman = alloc_list$neyman[1],
-    n0_bock = alloc_list$bock[1],
-    n0_sure_min = alloc_list$stein.min[1],
-    n0_dimmery = alloc_list$dimmery[1],
     V0 = V[1],
     Vk_min = min(V[-1]),
     Vk_max = max(V[-1]),
     Vk_ratio = max(V[-1]) / min(V[-1])
-  )
+  ) %>%
+    bind_cols(ney_sum, bck_sum, smr_sum, dim_sum) %>%
+    mutate(
+      # Useful contrasts: how much each design shifts control vs Neyman
+      dn0_bock = bock_n0 - neyman_n0,
+      dn0_suremin = suremin_n0 - neyman_n0,
+      dn0_dimmery = dimmery_n0 - neyman_n0,
+      
+      # NEW: true arm-1 allocations and deltas (relative to Neyman)
+      neyman_n1 = neyman_n1,
+      bock_n1 = bock_n1,
+      suremin_n1 = suremin_n1,
+      dimmery_n1 = dimmery_n1,
+      dn1_bock = bock_n1 - neyman_n1,
+      dn1_suremin = suremin_n1 - neyman_n1,
+      dn1_dimmery = dimmery_n1 - neyman_n1
+    )
   
-  message(glue("[{i}/{nrow(grid)}] saved {tag}"))
+  # Save the long allocation data incrementally (so you don't lose it if interrupted)
+  # (optional but robust)
+  alloc_path <- file.path(out_dir, "allocations_long.csv")
+  if (!file.exists(alloc_path)) {
+    readr::write_csv(alloc_df_i, alloc_path)
+  } else {
+    readr::write_csv(alloc_df_i, alloc_path, append = TRUE)
+  }
+  
 }
 
 meta_df <- bind_rows(meta)

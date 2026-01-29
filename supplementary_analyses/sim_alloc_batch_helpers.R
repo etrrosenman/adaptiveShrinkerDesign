@@ -31,6 +31,7 @@ make_V_profile <- function(K,
                            spread_low = 0.10,
                            spread_high = 0.60,
                            seed = NULL) {
+
   if (!is.null(seed)) set.seed(seed)
   hetero <- match.arg(hetero)
   control_regime <- match.arg(control_regime)
@@ -162,5 +163,5 @@ plot_allocations <- function(alloc_list, K,
 # -----------------------------
 
 scenario_tag <- function(K, N, hetero, control_regime, delta, seed) {
-  glue("K{K}_N{N}_het-{hetero}_ctrl-{control_regime}_delta-{delta}_seed{seed}")
+  glue("K{K}_N{N}_het-{hetero}_ctrl-{control_regime}_delta-{delta}")
 }
