@@ -1,7 +1,7 @@
 ##################################################################
 # Simulations
 #
-# Last updated: January 2026
+# Last updated: February 2026
 ##################################################################
 
 ##################################################
@@ -24,11 +24,13 @@ library(tidyverse)
 library(Rcpp)
 library(RColorBrewer)
 
-
 # local
 codedir <- here::here()
+outdirbase <- here::here()
+
 # cloud
 # codedir <- Sys.getenv("codedir")
+# outdirbase <- Sys.getenv("outdirbase")
 
 ##################################################
 # Setup
@@ -57,7 +59,7 @@ save.run <- TRUE
 gen.plot <- TRUE
 
 # compare positive part
-compare.pos.part <- TRUE
+compare.pos.part <- FALSE
 
 # treatment allocation strategies (risk function)
 # riskFunctions <- list("stein.min" = calc_stein_min_risk)
@@ -105,8 +107,8 @@ params.set <- "test"
 ##################################################
 
 # create parameters folder
-params.filedir <- paste0(codedir, "/out/", params.set, "/")
-if (!dir.exists(params.filedir)) { dir.create(params.filedir) }
+outdir <- paste0(outdirbase, "/out/", params.set, "/")
+if (!dir.exists(outdir)) { dir.create(outdir) }
 
 # seed
 seed <- as.numeric(as.character(format(time.start, format = '%d%H%M%S')))
@@ -213,7 +215,39 @@ for (i in 1:length(riskFunctions))
 }
 
 ##################################################
-# Plot
+# Create a plot
+##################################################
+
+if (gen.plot & !compare.pos.part)
+{
+  # calculate mean MSE trajectory across iteration runs
+  exp.mean.trajectories <- lapply(all.results,
+                                  calc.mean.trajectory)
+
+  # construct column names to select
+  mse.cols <- unname(sapply(estimators, construct.cols, pos.part = TRUE))
+  # annoying little construction because no positive/full part
+  # distinction for difference in means
+  mse.cols[mse.cols == "mse.dm.pos.mean"] <- "mse.dm.mean"
+
+  plot.data.wide <- bind_rows(exp.mean.trajectories) %>%
+    dplyr::select(all_of(c("unit.id", "risk", mse.cols)))
+
+  plot.data.long <- gen.plot.data.long(plot.data.wide)
+
+  # plot results
+  mse.path.plot <- gen.mse.path.plot(
+    plot.data.long,
+    linetype.variable = "estimator",
+    color.variable = "risk",
+    log.mse = TRUE
+  )
+
+  print(mse.path.plot)
+}
+
+##################################################
+# Plot: compare positive part
 ##################################################
 
 if (compare.pos.part)
@@ -249,34 +283,6 @@ if (compare.pos.part)
 
 }
 
-if (gen.plot & !compare.pos.part)
-{
-  # calculate mean MSE trajectory across iteration runs
-  exp.mean.trajectories <- lapply(all.results,
-                                  calc.mean.trajectory)
-
-  # construct column names to select
-  mse.cols <- unname(sapply(estimators, construct.cols, pos.part = TRUE))
-  # annoying little construction because no positive/full part
-  # distinction for difference in means
-  mse.cols[mse.cols == "mse.dm.pos.mean"] <- "mse.dm.mean"
-
-  plot.data.wide <- bind_rows(exp.mean.trajectories) %>%
-    dplyr::select(all_of(c("unit.id", "risk", mse.cols)))
-
-  plot.data.long <- gen.plot.data.long(plot.data.wide)
-
-  # plot results
-  mse.path.plot <- gen.mse.path.plot(
-    plot.data.long,
-    linetype.variable = "estimator",
-    color.variable = "risk",
-    log.mse = TRUE
-  )
-
-  print(mse.path.plot)
-}
-
 #########################
 # Save
 #########################
@@ -297,17 +303,17 @@ if (save.run)
     risk.function.names = names(riskFunctions)
   )
   params.filename <- paste0("params_", run, ".rds")
-  saveRDS(params, file = paste0(params.filedir, params.filename))
+  saveRDS(params, file = paste0(outdir, params.filename))
 
   # save out simulation results
   sim.filename <- paste0("sim_", run, ".rds")
-  saveRDS(all.results, file = paste0(params.filedir, sim.filename))
+  saveRDS(all.results, file = paste0(outdir, sim.filename))
 
   # save plot
   if (gen.plot)
   {
     plot.filename <- paste0("plot_", run, ".png")
-    ggsave(filename = paste0(params.filedir, plot.filename),
+    ggsave(filename = paste0(outdir, plot.filename),
            mse.path.plot,
            width = 8, height = 6)
   }
