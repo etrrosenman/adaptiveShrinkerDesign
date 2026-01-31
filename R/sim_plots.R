@@ -161,10 +161,30 @@ calc.mean.trajectory <- function(exp.results)
     dplyr::select(unit.id, risk, starts_with("mse")) %>%
     group_by(unit.id, risk) %>%
     summarise(mse.dm.mean = mean(mse.dm),
-              mse.bk.mean = mean(mse.bk),
-              mse.di.mean = mean(mse.di),
-              mse.sm.mean = mean(mse.sm))
-
+              # positive parts
+              mse.bk.pos.mean = mean(mse.bk.pos),
+              mse.di.pos.mean = mean(mse.di.pos),
+              mse.sm.pos.mean = mean(mse.sm.pos),
+              # full parts
+              mse.bk.ful.mean = mean(mse.bk.ful),
+              mse.di.ful.mean = mean(mse.di.ful),
+              mse.sm.ful.mean = mean(mse.sm.ful))
   return(mean.data)
 }
 
+
+############################
+# construct column names to select based on positive part or full part
+############################
+
+construct.cols <- function(x, pos.part = FALSE)
+{
+  if (!pos.part)
+  {
+    cols <- paste("mse", x, "ful", "mean", sep = ".")
+  } else
+  {
+    cols <- paste("mse", x, "pos", "mean", sep = ".")
+  }
+  return(cols)
+}
