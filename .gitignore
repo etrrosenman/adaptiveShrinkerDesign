@@ -5,7 +5,7 @@ Rplots.pdf
 
 ### simulation outputs
 out/*
-
+log/*
 
 ### R ###
 # History files
