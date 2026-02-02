@@ -22,13 +22,22 @@ library(tidyverse)
 library(Rcpp)
 library(RColorBrewer)
 
-# local
-codedir <- here::here()
-outdirbase <- here::here()
+local <- TRUE
 
-# cloud
-# codedir <- Sys.getenv("codedir")
-# outdirbase <- Sys.getenv("outdirbase")
+
+if(local)
+{
+  # local
+  codedir <- here::here()
+  outdirbase <- here::here()
+} else
+{
+  # cloud
+  codedir <- Sys.getenv("codedir")
+  outdirbase <- Sys.getenv("outdirbase")
+}
+
+
 
 ##################################################
 # Setup
@@ -39,8 +48,10 @@ source(paste0(codedir, "/R/sim_functions.R"))
 source(paste0(codedir, "/R/sim_helpers.R"))
 source(paste0(codedir, "/R/sim_helpers_risk.R"))
 source(paste0(codedir, "/R/sim_plots.R"))
-source(paste0(codedir, "/R/params.R"))
-sourceCpp(paste0(codedir, "/R/sim_helpers_risk.cpp"))
+# sourceCpp(paste0(codedir, "/R/sim_helpers_risk.cpp"))
+
+# load parameters
+source(paste0(codedir, "/params.R"))
 
 # create folder to save results
 outdir <- paste0(outdirbase, "/out/", params.set, "/")
@@ -48,6 +59,10 @@ if (!dir.exists(outdir)) { dir.create(outdir) }
 
 print(paste("Case:", params.set))
 print(paste("Compare positive part:", compare.pos.part))
+print(paste("K:", K))
+print(paste("Control regime:", controlregime))
+print(paste("kappa:", kappa))
+print(paste("Taushape:", taushape))
 print(paste("Omega:", paste(round(Omega, 2), collapse = ",")))
 print(paste("Tau:", paste(round(tau, 2), collapse = ",")))
 

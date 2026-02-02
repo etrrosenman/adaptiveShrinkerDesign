@@ -9,6 +9,13 @@
 # choose important code settings
 ##################################################
 
+##############################
+# type of run
+##############################
+
+# local?
+local <- TRUE
+
 # save out this run?
 save.run <- TRUE
 
@@ -23,17 +30,44 @@ params.set <- "test"
 
 # regime
 hetero <- "high"
-# taushape <- "sparse"
-# c("sparse", "dense")
-# kappa <- 3
-# rev(c(0, 3, 9)) #c(0, 2, 4, 8)
-# controlregime <- "low"
-#c("low", "balanced", "high")
 
-K <- Sys.getenv("K")
-controlregime <- Sys.getenv("controlregime")
-kappa <- Sys.getenv("kappa")
-taushape <- Sys.getenv("taushape")
+##############################
+# get local or cloud params
+##############################
+
+if (local)
+{
+  # tau: dense or sparse
+  taushape <- "sparse"
+  # c("sparse", "dense")
+
+  # signal to noise ratio
+  kappa <- 3 # rev(c(0, 3, 9))
+  #c(0, 2, 4, 8)
+
+  # control variance
+  controlregime <- "low"
+  #c("low", "balanced", "high")
+
+  # number of active treatments
+  # total treatments = K + 1
+  K <- 3      # local
+  # K <- 6    # cloud
+} else
+{
+  ##############################
+  # cloud
+  ##############################
+
+  K <- as.numeric(Sys.getenv("K"))
+  controlregime <- Sys.getenv("controlregime")
+  kappa <- as.numeric(Sys.getenv("kappa"))
+  taushape <- Sys.getenv("taushape")
+}
+
+##############################
+# risks and estimators
+##############################
 
 # treatment allocation strategies (risk function)
 # list of options at end of file
@@ -55,6 +89,10 @@ riskFunctions <- list("stein.min" = calc.stein.min.risk)
 ## estimators
 estimators <- c("sm", "bk", "di", "dm")
 
+##############################
+# set directory and seed
+##############################
+
 # set up unique run name for file names
 time.start <- Sys.time()
 run <- format(time.start, format = '%Y%m%d_%H%M%S')
@@ -64,14 +102,9 @@ seed <- as.numeric(as.character(format(time.start, format = '%d%H%M%S')))
 # DGP Parameters
 ##################################################
 
-############# number of iterations
+# number of iterations
 n.iters <- 2         # local
 # n.iters <- 1000    # cloud
-
-# number of active treatments
-# total treatments = K + 1
-# K <- 3      # local
-# K <- 6    # cloud
 
 # number of units in each arm
 n.k <- 50       # local
@@ -119,7 +152,7 @@ mu0 <- 0
 # random v2
 ############
 # Generate V
-V <- gen.V(K, hetero = hetero, control_regime = control_regime, seed = seed)
+V <- gen.V(K, hetero = hetero, control_regime = controlregime, seed = seed)
 # Use to generate Omega
 Omega <- diag(V, nrow = K + 1, ncol = K + 1)
 ############
@@ -150,7 +183,7 @@ mu <- gen.mu(V = V,
              n_neyman = n_neyman,
              K = K,
              kappa_target = kappa,
-             tau_shape = tau_shape,
+             tau_shape = taushape,
              seed = seed)
 tau <- sapply(mu[2:(K + 1)], function(x){x - mu[1]})
 ############
