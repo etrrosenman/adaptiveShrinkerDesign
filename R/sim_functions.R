@@ -26,10 +26,10 @@ run.iter <- function(iter.id, N, mu0, tau, Omega, b1,
 
   iter.data.rm        <- out.iter.rm$iter.data
   iter.data.rm$mse.dm <- out.mse.rm$mse.dm
-  # full parts
-  iter.data.rm$mse.bk.ful <- out.mse.rm$mse.bk.ful
-  iter.data.rm$mse.sm.ful <- out.mse.rm$mse.sm.ful
-  iter.data.rm$mse.di.ful <- out.mse.rm$mse.di.ful
+  # base parts
+  iter.data.rm$mse.bk.bas <- out.mse.rm$mse.bk.bas
+  iter.data.rm$mse.sm.bas <- out.mse.rm$mse.sm.bas
+  iter.data.rm$mse.di.bas <- out.mse.rm$mse.di.bas
   # positive parts
   iter.data.rm$mse.bk.pos <- out.mse.rm$mse.bk.pos
   iter.data.rm$mse.sm.pos <- out.mse.rm$mse.sm.pos
@@ -215,21 +215,21 @@ evaluate.iter <- function(tau, tau.hat.dm.list, Sigma.hat.dm.list)
   }
 
   # Bock estimator
-  delta.b.ful.compound.mse <- calc.compound.mse(est.delta.b, pos.part = FALSE)
+  delta.b.bas.compound.mse <- calc.compound.mse(est.delta.b, pos.part = FALSE)
   delta.b.pos.compound.mse <- calc.compound.mse(est.delta.b, pos.part = TRUE)
 
   # Dimmery estimator
-  delta.d.ful.compound.mse <- calc.compound.mse(est.delta.d, pos.part = FALSE)
+  delta.d.bas.compound.mse <- calc.compound.mse(est.delta.d, pos.part = FALSE)
   delta.d.pos.compound.mse <- calc.compound.mse(est.delta.d, pos.part = TRUE)
 
   # Stein-min estimator
-  delta.s.ful.compound.mse <- calc.compound.mse(est.delta.s, pos.part = FALSE)
+  delta.s.bas.compound.mse <- calc.compound.mse(est.delta.s, pos.part = FALSE)
   delta.s.pos.compound.mse <- calc.compound.mse(est.delta.s, pos.part = TRUE)
 
   return(list(mse.dm = tau.hat.dm.compound.mse,
-              mse.bk.ful = delta.b.ful.compound.mse,
-              mse.di.ful = delta.d.ful.compound.mse,
-              mse.sm.ful = delta.s.ful.compound.mse,
+              mse.bk.bas = delta.b.bas.compound.mse,
+              mse.di.bas = delta.d.bas.compound.mse,
+              mse.sm.bas = delta.s.bas.compound.mse,
               mse.bk.pos = delta.b.pos.compound.mse,
               mse.di.pos = delta.d.pos.compound.mse,
               mse.sm.pos = delta.s.pos.compound.mse))

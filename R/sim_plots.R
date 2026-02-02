@@ -9,14 +9,17 @@ risk.labels <- tibble(
   risk = c("stein.min", "bock", "dimmery",
            "neyman", "cr"),
   plot.label = c("Stein min", "Bock", "Dimmery",
-                 "Neyman", "Complete\nrandomization")
+                 "Neyman", "Complete\nrandomization"),
+  plot.color = c(plot.colors[3], plot.colors[4], plot.colors[5],
+                 plot.colors[1], plot.colors[2])
 )
 estimator.labels <- tibble(
-  estimator = c("dm", "sm", "bk", "di"),
-  plot.label = c(expression(paste(hat(tau), " (Diff means)")),
-                 expression(paste(hat(delta)[S], " (Stein)")),
+  estimator = c("sm", "bk", "di", "dm"),
+  plot.label = c(expression(paste(hat(delta)[S], " (Stein)")),
                  expression(paste(hat(delta)[B], " (Bock)")),
-                 expression(paste(hat(delta)[D], " (Dimmery)")))
+                 expression(paste(hat(delta)[D], " (Dimmery)")),
+                 expression(paste(hat(tau), " (Diff means)"))),
+  plot.linetype = c(1, 1, 1, 2)
 )
 
 ############################
@@ -41,34 +44,35 @@ gen.plot.data.long <- function(plot.data.wide)
 # plot the mean trajectories
 ############################
 
-# burn.in = only plot values after the burn-in period
+# warm.up = only plot values after the burn-in period
 gen.mse.path.plot <- function(
     plot.data.long,
     linetype.variable = "estimator",
     color.variable = "risk",
     log.mse = FALSE,
+    max.y = NULL, min.y = NULL,
     annotate.text = NULL,
-    burn.in = 100
+    warm.up = 100
 )
 {
   # linetype.variable = "estimator"
   # color.variable = "risk"
 
+  # warm.up = 100
+
   # remove burn-in
   plot.data.long <- plot.data.long %>%
-    filter(unit.id > burn.in)
+    filter(unit.id > warm.up)
 
   # for nice labelling
   risk.functions <- sort(unique(plot.data.long$risk))
   estimators <- sort(unique(plot.data.long$estimator))
 
   risk.plot.labels <- risk.labels %>%
-    filter(risk %in% risk.functions) %>%
-    arrange(risk)
+    filter(risk %in% risk.functions)
 
   estimator.plot.labels <- estimator.labels %>%
-    filter(estimator %in% estimators) %>%
-    arrange(estimator)
+    filter(estimator %in% estimators)
 
   if (!log.mse)
   {
@@ -76,27 +80,40 @@ gen.mse.path.plot <- function(
       ggplot(plot.data.long, aes(x = unit.id, y = mse,
                                  color = !!as.name(color.variable),
                                  linetype = !!as.name(linetype.variable)))
+    ylab <- "Mean Squared Error"
   } else
   {
     mse.path.plot <-
       ggplot(plot.data.long, aes(x = unit.id, y = log(mse),
                                  color = !!as.name(color.variable),
                                  linetype = !!as.name(linetype.variable)))
+    ylab <- "Log of Mean Squared Error"
   }
 
   mse.path.plot <- mse.path.plot +
     geom_line() +
-    xlab("Unit in trial") + ylab("Mean Squared Error") +
+    xlab("Unit in trial") + ylab(ylab) +
     theme_minimal() +
-    scale_linetype_manual(
-      name = "Estimator",
-      labels = estimator.labels$plot.label,
-      values = seq(1:length(estimators))
-    ) +
     scale_color_manual(
       name = "Assignment\nmethod",
       labels = risk.plot.labels$plot.label,
-      values = plot.colors)
+      values = risk.plot.labels$plot.color,
+      breaks = risk.plot.labels$risk
+    ) +
+    scale_linetype_manual(
+      name = "Estimator",
+      labels = estimator.plot.labels$plot.label,
+      values = estimator.plot.labels$plot.linetype,
+      breaks = estimator.plot.labels$estimator
+    ) +
+    guides(color = guide_legend(position = "inside")) +
+    theme(legend.position.inside = c(1.27, 0.8))
+
+  if (!is.null(min.y))
+  {
+    mse.path.plot <- mse.path.plot +
+      ylim(min.y, max.y)
+  }
 
   if (!is.null(annotate.text))
   {
@@ -118,13 +135,13 @@ gen.mse.path.plot <- function(
 gen.mse.pos.plot <- function(
     plot.data.long,
     log.mse = FALSE,
-    burn.in = 100
+    warm.up = 100
 )
 {
 
   # remove burn-in
   plot.data.long <- plot.data.long %>%
-    filter(unit.id > burn.in)
+    filter(unit.id > warm.up)
 
   if (!log.mse)
   {
@@ -165,23 +182,23 @@ calc.mean.trajectory <- function(exp.results)
               mse.bk.pos.mean = mean(mse.bk.pos),
               mse.di.pos.mean = mean(mse.di.pos),
               mse.sm.pos.mean = mean(mse.sm.pos),
-              # full parts
-              mse.bk.ful.mean = mean(mse.bk.ful),
-              mse.di.ful.mean = mean(mse.di.ful),
-              mse.sm.ful.mean = mean(mse.sm.ful))
+              # base parts
+              mse.bk.bas.mean = mean(mse.bk.bas),
+              mse.di.bas.mean = mean(mse.di.bas),
+              mse.sm.bas.mean = mean(mse.sm.bas))
   return(mean.data)
 }
 
 
 ############################
-# construct column names to select based on positive part or full part
+# construct column names to select based on positive part or base part
 ############################
 
 construct.cols <- function(x, pos.part = FALSE)
 {
   if (!pos.part)
   {
-    cols <- paste("mse", x, "ful", "mean", sep = ".")
+    cols <- paste("mse", x, "bas", "mean", sep = ".")
   } else
   {
     cols <- paste("mse", x, "pos", "mean", sep = ".")

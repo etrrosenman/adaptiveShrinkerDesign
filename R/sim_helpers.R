@@ -235,10 +235,10 @@ gen.Sigma <- function(K)
   return(A)
 }
 
-
-
-
-# generate a Sigma that fits the conditions
+############################
+# generate Omega that fits the conditions
+# currently not in use
+############################
 gen.Omega <- function(K)
 {
 
@@ -296,7 +296,7 @@ greedy_swap_opt <- function(neyman,
                             verbose = TRUE) {
   if (!is.numeric(neyman) || any(!is.finite(neyman))) stop("neyman must be finite numeric.")
   if (!is.function(risk_fn)) stop("risk_fn must be a function(allocation)->scalar risk.")
-  
+
   # infer arms / names
   if (is.null(arms)) {
     if (!is.null(names(neyman))) {
@@ -305,71 +305,71 @@ greedy_swap_opt <- function(neyman,
       arms <- seq_along(neyman)
     }
   }
-  
+
   # initial integer allocation with preserved sum
   opt <- round_preserve_sum(neyman)
   if (is.null(names(opt))) names(opt) <- as.character(arms)
-  
+
   # ensure names align with arms (as character, since you index by as.character())
   arms_chr <- as.character(arms)
   if (!all(arms_chr %in% names(opt))) {
     stop("arms must match names(opt). Provide neyman with names or pass arms to match.")
   }
   opt <- opt[arms_chr]  # reorder
-  
+
   # helper for safe risk eval
   eval_risk <- function(n) {
     r <- risk_fn(n)
     if (!is.numeric(r) || length(r) != 1L || !is.finite(r)) Inf else r
   }
-  
+
   iter <- 0L
   currBest <- eval_risk(opt)
-  
+
   if (verbose) {
     cat("iter:", iter, "risk:", currBest, "\n")
     print(opt)
   }
-  
+
   repeat {
     iter <- iter + 1L
     if (iter > max_iter) break
-    
+
     # evaluate all valid swaps i<-i+1, j<-j-1
     res <- matrix(Inf, nrow = length(arms_chr), ncol = length(arms_chr),
                   dimnames = list(i = arms_chr, j = arms_chr))
-    
+
     for (i in arms_chr) {
       for (j in arms_chr) {
         if (j == i) next
         if (opt[j] <= min_per_arm) next
-        
+
         realloc <- opt
         realloc[i] <- realloc[i] + 1L
         realloc[j] <- realloc[j] - 1L
-        
+
         res[i, j] <- eval_risk(realloc)
       }
     }
-    
+
     best <- which(res == min(res), arr.ind = TRUE)[1, ]
     bestRisk <- res[best[1], best[2]]
-    
+
     if (bestRisk + tol >= currBest) break
-    
+
     i_best <- rownames(res)[best[1]]
     j_best <- colnames(res)[best[2]]
-    
+
     opt[i_best] <- opt[i_best] + 1L
     opt[j_best] <- opt[j_best] - 1L
     currBest <- bestRisk
-    
+
     if (verbose) {
       cat("iter:", iter, "risk:", currBest, "swap:", i_best, "<-", j_best, "\n")
       print(opt)
     }
   }
-  
+
   list(
     optimum = opt,
     risk = currBest,
@@ -381,6 +381,104 @@ calc.p.tilde <- function(ss, mu.hat, V.hat) {
   sig <- calc.tau.Sigma(ss, mu.hat, V.hat)$Sigma.hat
   sum(diag(sig))/max(eigen(sig)$values)
 }
-  
 
 
+############################
+# generate V to feed into Omega
+############################
+
+gen.V <- function(
+    K,
+    hetero = c("low", "high"),
+    control_regime = c("balanced", "low", "high"),
+    base = 350,
+    spread_low = 0.10,
+    spread_high = 0.60,
+    seed = NULL
+  )
+{
+  if (!is.null(seed)) set.seed(seed)
+  hetero <- match.arg(hetero)
+  control_regime <- match.arg(control_regime)
+
+  # Active-arm variances: lognormal-ish spread around 'base'
+  # (keeps positive, controlled hetero)
+  sdlog <- if (hetero == "low") spread_low else spread_high
+  Vk <- rlnorm(K, meanlog = log(base) - 0.5 * sdlog^2, sdlog = sdlog)
+
+  V0 <- base
+  if (control_regime == "low") V0 <- 0.4 * base
+  if (control_regime == "high") V0 <- 2.0 * base
+
+  return(c(V0, Vk))
+}
+
+############################
+# generate mu to feed into tau
+############################
+
+gen.mu <- function(
+    V,
+    n_neyman,
+    K,
+    kappa_target,
+    tau_shape,
+    seed = NULL
+  )
+{
+  if (!is.null(seed)) set.seed(seed)
+
+  mu0 <- 0
+  if (kappa_target == 0) return(c(mu0, rep(0, K)))
+
+  Sigma <- sigma.from.alloc(n_neyman, V, K)
+  Sinv <- solve(Sigma)
+
+  # Construct direction u (length K) based on shape
+  if (tau_shape == "dense") {
+    u <- runif(K, 0.5, 1.0)#rnorm(K)
+  } else if (tau_shape == "sparse") {
+
+    # # Put signal on the 2 highest-variance active arms
+    # top_idx <- order(V[-1], decreasing = TRUE)[1:min(2, K)]
+    # u <- rep(0, K)
+    # u[top_idx] <- rnorm(length(top_idx))
+
+    # Put signal on the 2 lowest-variance active arms
+    u <- rep(0, K)
+    u[1] <- rnorm(1)
+
+  } else {
+    stop("Unknown tau_shape: ", tau_shape)
+  }
+
+  # Normalize direction; guard against pathological all-zeros
+  if (sum(u^2) == 0) u[1] <- 1
+  u <- u / sqrt(sum(u^2))
+
+  # Scale to hit kappa target: kappa = tau^T Sinv tau
+  quad <- as.numeric(t(u) %*% Sinv %*% u)
+  scale <- sqrt(kappa_target / quad)
+  tau <- scale * u
+
+  c(mu0, tau)
+}
+
+############################
+# find the neyman allocation
+############################
+
+find.neyman.alloc <- function(N, V, K)
+{
+  stopifnot(length(V) == K + 1)
+  n <- N * c(sqrt(K * V[1]), sqrt(V[-1])) / (sqrt(K * V[1]) + sum(sqrt(V[-1])))
+  return(round_preserve_sum(n))
+}
+
+sigma.from.alloc <- function(n, V, K)
+{
+  # Sigma for contrasts vs shared control:
+  # diag(V_k/n_k) + (V0/n0) 11^T
+  stopifnot(length(n) == K + 1, length(V) == K + 1)
+  return(diag(V[-1] / n[-1]) + (V[1] / n[1]))
+}
