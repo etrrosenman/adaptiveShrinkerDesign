@@ -25,9 +25,6 @@ gen.plot <- TRUE
 # compare positive part
 compare.pos.part <- FALSE
 
-# the name of the parameters set (for saving out the run)
-params.set <- "test"
-
 # regime
 hetero <- "high"
 
@@ -64,6 +61,10 @@ if (local)
   kappa <- as.numeric(Sys.getenv("kappa"))
   taushape <- Sys.getenv("taushape")
 }
+
+# the name of the parameters set (for saving out the run)
+params.set <- paste0("regime_", "K-", K, "_V-", controlregime,
+                    "_Kappa-", kappa, "_Tau-", taushape)
 
 ##############################
 # risks and estimators

@@ -8,14 +8,14 @@ plot.colors <- brewer.pal(5, "Dark2")
 risk.labels <- tibble(
   risk = c("stein.min", "bock", "dimmery",
            "neyman", "cr"),
-  plot.label = c("Stein min", "Bock", "Dimmery",
+  plot.label = c("SURE-min", "Bock", "Dimmery",
                  "Neyman", "Complete\nrandomization"),
   plot.color = c(plot.colors[3], plot.colors[4], plot.colors[5],
                  plot.colors[1], plot.colors[2])
 )
 estimator.labels <- tibble(
   estimator = c("sm", "bk", "di", "dm"),
-  plot.label = c(expression(paste(hat(delta)[S], " (Stein)")),
+  plot.label = c(expression(paste(hat(delta)[S], " (SURE-min)")),
                  expression(paste(hat(delta)[B], " (Bock)")),
                  expression(paste(hat(delta)[D], " (Dimmery)")),
                  expression(paste(hat(tau), " (Diff means)"))),
@@ -47,30 +47,23 @@ gen.plot.data.long <- function(plot.data.wide)
 # warm.up = only plot values after the burn-in period
 gen.mse.path.plot <- function(
     plot.data.long,
-    linetype.variable = "estimator",
-    color.variable = "risk",
     log.mse = FALSE,
     max.y = NULL, min.y = NULL,
     annotate.text = NULL,
     warm.up = 100
 )
 {
-  # linetype.variable = "estimator"
-  # color.variable = "risk"
-
   # warm.up = 100
 
-  # remove burn-in
+  # remove warm-up
   plot.data.long <- plot.data.long %>%
     filter(unit.id > warm.up)
 
   # for nice labelling
   risk.functions <- sort(unique(plot.data.long$risk))
   estimators <- sort(unique(plot.data.long$estimator))
-
   risk.plot.labels <- risk.labels %>%
     filter(risk %in% risk.functions)
-
   estimator.plot.labels <- estimator.labels %>%
     filter(estimator %in% estimators)
 
@@ -78,15 +71,15 @@ gen.mse.path.plot <- function(
   {
     mse.path.plot <-
       ggplot(plot.data.long, aes(x = unit.id, y = mse,
-                                 color = !!as.name(color.variable),
-                                 linetype = !!as.name(linetype.variable)))
+                                 color = risk,
+                                 linetype = estimator))
     ylab <- "Mean Squared Error"
   } else
   {
     mse.path.plot <-
       ggplot(plot.data.long, aes(x = unit.id, y = log(mse),
-                                 color = !!as.name(color.variable),
-                                 linetype = !!as.name(linetype.variable)))
+                                 color = risk,
+                                 linetype = estimator))
     ylab <- "Log of Mean Squared Error"
   }
 
@@ -106,8 +99,8 @@ gen.mse.path.plot <- function(
       values = estimator.plot.labels$plot.linetype,
       breaks = estimator.plot.labels$estimator
     ) +
-    guides(color = guide_legend(position = "inside")) +
-    theme(legend.position.inside = c(1.27, 0.8))
+    guides(color = guide_legend(order = 1),
+           linetype = guide_legend(order = 2))
 
   if (!is.null(min.y))
   {

@@ -65,6 +65,8 @@ print(paste("kappa:", kappa))
 print(paste("Taushape:", taushape))
 print(paste("Omega:", paste(round(Omega, 2), collapse = ",")))
 print(paste("Tau:", paste(round(tau, 2), collapse = ",")))
+print(paste("Assignment allocation:",
+            paste(names(riskFunctions), collapse = ",")))
 
 ##################################################
 # Simulate
@@ -189,6 +191,9 @@ if (save.run)
     mu0 = mu0,
     tau = tau,
     Omega = Omega,
+    kappa = kappa,
+    controlregime = controlregime,
+    taushape = taushape,
     risk.function.names = names(riskFunctions),
     estimators = estimators
   )
