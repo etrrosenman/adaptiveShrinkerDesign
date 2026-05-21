@@ -1,5 +1,7 @@
 library(mvtnorm)
 library(ggplot2)
+library(stringr)
+library(tidyr)
 
 # constants
 K <- 8
@@ -52,7 +54,7 @@ neyman_df <- tibble(
 
 # plot things
 data.frame(t(simData)) %>%
-  pivot_longer(everything(), names_to = "arm", values_to = "value") %>%
+  tidyr::pivot_longer(everything(), names_to = "arm", values_to = "value") %>%
   mutate(arm = str_replace(arm, "^X", "Arm ")) %>%
   ggplot(aes(x = arm, y = value)) + 
   geom_boxplot() + 
@@ -65,3 +67,4 @@ data.frame(t(simData)) %>%
   xlab("Treatment Assignment") +
   ylab("Sample Size") +
   ggtitle(paste0("Adaptive Greedy Neyman Designs: ", numIters, " Iterations"))
+
