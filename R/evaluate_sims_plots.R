@@ -20,7 +20,7 @@ library(gridExtra)
 codedir <- here::here()
 simdir <- here::here("out")
 
-outgroupdir <- "06Feb"
+outgroupdir <- "arxiv"
 outdir.list <- list.dirs(here::here("out", outgroupdir))
 # automatically includes itself as directory, so remove that
 outdir.list <- outdir.list[-1]

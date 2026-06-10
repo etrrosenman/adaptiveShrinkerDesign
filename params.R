@@ -1,7 +1,7 @@
 ##################################################################
 # Simulation parameters
 #
-# Last updated: February 2026
+# Last updated: June 2026
 ##################################################################
 
 ##################################################
@@ -14,7 +14,7 @@
 ##############################
 
 # local?
-local <- TRUE
+local <- FALSE
 
 # save out this run?
 save.run <- TRUE
@@ -72,7 +72,7 @@ params.set <- paste0("regime_", "K-", K, "_V-", controlregime,
 
 # treatment allocation strategies (risk function)
 # list of options at end of file
-riskFunctions <- list("stein.min" = calc.stein.min.risk)
+# riskFunctions <- list("stein.min" = calc.stein.min.risk)
 
 ############
 # riskFunctions <- list("stein.min" = calc.stein.min.risk,
@@ -80,11 +80,11 @@ riskFunctions <- list("stein.min" = calc.stein.min.risk)
 #                       "dimmery" = calc.dimmery.risk,
 #                       "neyman" = calc.neyman.risk,
 #                       "cr" = "cr")
-# riskFunctions <- list("stein.min" = calc_stein_min_risk,
-#                       "bock" = calc_bock_risk,
-#                       "dimmery" = calc_dimmery_risk,
-#                       "neyman" = calc.neyman.risk,
-#                       "cr" = "cr")
+riskFunctions <- list("stein.min" = calc_stein_min_risk,
+                      "bock" = calc_bock_risk,
+                      "dimmery" = calc_dimmery_risk,
+                      "neyman" = calc.neyman.risk,
+                      "cr" = "cr")
 ############
 
 ## estimators

@@ -1,7 +1,7 @@
 ##################################################################
 # Simulations
 #
-# Last updated: February 2026
+# Last updated: June 2026
 ##################################################################
 
 ##################################################
@@ -22,10 +22,9 @@ library(tidyverse)
 library(Rcpp)
 library(RColorBrewer)
 
-local <- TRUE
+local <- FALSE
 
-
-if(local)
+if (local)
 {
   # local
   codedir <- here::here()
@@ -48,7 +47,7 @@ source(paste0(codedir, "/R/sim_functions.R"))
 source(paste0(codedir, "/R/sim_helpers.R"))
 source(paste0(codedir, "/R/sim_helpers_risk.R"))
 source(paste0(codedir, "/R/sim_plots.R"))
-# sourceCpp(paste0(codedir, "/R/sim_helpers_risk.cpp"))
+sourceCpp(paste0(codedir, "/R/sim_helpers_risk.cpp"))
 
 # load parameters
 source(paste0(codedir, "/params.R"))
@@ -124,8 +123,6 @@ if (gen.plot & !compare.pos.part)
   # plot results
   mse.path.plot <- gen.mse.path.plot(
     plot.data.long,
-    linetype.variable = "estimator",
-    color.variable = "risk",
     log.mse = TRUE
   )
 
