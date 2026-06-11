@@ -1,6 +1,7 @@
 ##################################################################
 # evaluate a simulation that has already been run
-# example: re-generate the plot
+# examples: re-generate the plot
+# create a multi-panel plot by assignment method
 ##################################################################
 
 library(here)
@@ -20,7 +21,7 @@ library(gridExtra)
 codedir <- here::here()
 simdir <- here::here("out")
 
-outgroupdir <- "arxiv"
+outgroupdir <- "11Jun"
 outdir.list <- list.dirs(here::here("out", outgroupdir))
 # automatically includes itself as directory, so remove that
 outdir.list <- outdir.list[-1]
@@ -115,6 +116,11 @@ for (outdir in outdir.list)
 
     plot.files <- c(plot.files, plot.filename)
   }
+}
+
+if (!dir.exists(here::here("out", outgroupdir, "all plots")))
+{
+  dir.create(here::here("out", outgroupdir, "all plots"))
 }
 
 # copy all plots to a single folder
