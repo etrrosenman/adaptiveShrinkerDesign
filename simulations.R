@@ -24,7 +24,7 @@ library(tidyverse)
 library(Rcpp)
 library(RColorBrewer)
 
-local <- FALSE
+local <- TRUE
 
 if (local)
 {
@@ -64,8 +64,7 @@ print(paste("kappa:", kappa))
 print(paste("Taushape:", taushape))
 print(paste("Omega:", paste(round(Omega, 2), collapse = ",")))
 print(paste("Tau:", paste(round(tau, 2), collapse = ",")))
-print(paste("Assignment allocation:",
-            paste(names(riskFunction), collapse = ",")))
+print(paste("Assignment allocation:", paste(riskFunctionName, collapse = ",")))
 
 ##################################################
 # Simulate

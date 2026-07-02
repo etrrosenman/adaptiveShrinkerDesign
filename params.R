@@ -49,7 +49,7 @@ if (local)
   # K <- 6    # cloud
 
   # risk function
-  riskFunctionName <- "neyman"
+  riskFunctionName <- "steinmin"
 } else
 {
   ##############################
@@ -73,9 +73,9 @@ params.set <- paste0("regime_", "K-", K, "_V-", controlregime,
 
 # treatment allocation strategies (risk function)
 # list of options at end of file
-# riskFunctions <- list("stein.min" = calc.stein.min.risk)
 
 ############
+# riskFunctions <- list("stein.min" = calc.stein.min.risk)
 # riskFunctions <- list("stein.min" = calc.stein.min.risk,
 #                       "bock" = calc.bock.risk,
 #                       "dimmery" = calc.dimmery.risk,

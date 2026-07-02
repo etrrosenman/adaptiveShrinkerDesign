@@ -10,7 +10,6 @@ library(patchwork)
 library(RColorBrewer)
 library(tidyverse)
 
-
 ############################
 # get the file location
 ############################
@@ -18,7 +17,7 @@ library(tidyverse)
 codedir <- here::here()
 simdir <- here::here("out")
 
-outgroupdir <- "17Jun"
+outgroupdir <- "2Jul1"
 outdir.list <- list.dirs(here::here("out", outgroupdir))
 # automatically includes itself as directory, so remove that
 outdir.list <- outdir.list[-1]
@@ -43,20 +42,29 @@ for (i in 1:length(outdir.list))
   # file list
   files <- list.files(outdir)
 
-  # extract run
-  params.file.path <- files[grep("params", files)]
-  run <- substr(params.file.path, 8, 22)
+  # extract simulations
+  sim.files <- files[grep("sim", files)]
 
   # parameters
-  params.file <- paste0(outdir, "/params_", run, ".rds")
+  # they should be the same for all simulations, so grab the first one
+  params.files <- files[grep("params", files)]
+  params.file <- paste0(outdir, "/", params.files[1])
   params <- readRDS(params.file)
 
-  # simulation run
-  sims.filename <- paste0(outdir, "/sim_", run, ".rds")
-  sim <- readRDS(sims.filename)
+  sims <- list()
+
+  # collect together all the simulations
+  for (j in 1:length(sim.files))
+  {
+    # j <- 1
+    print(j)
+    # simulation run
+    sims.filename <- paste0(outdir, "/", sim.files[j])
+    sims[[j]] <- readRDS(sims.filename)
+  }
 
   # calculate mean MSE trajectory across iteration runs
-  exp.mean.trajectories <- lapply(sim, calc.mean.trajectory)
+  exp.mean.trajectories <- lapply(sims, calc.mean.trajectory)
 
   estimators <- c("sm", "bk", "di", "dm")
 
@@ -81,32 +89,30 @@ for (i in 1:length(outdir.list))
   panel.plots <- NULL
 
   # panel for each shrinker
-  for (j in 1:length(shrinkers))
+  for (k in 1:length(shrinkers))
   {
     plot.data.shrinker <- plot.data.long %>%
-      filter(risk %in% c(shrinkers[j], "neyman", "cr")) %>%
-      filter(estimator %in% c(estimators[j], "dm"))
-
-    # plot.data.long= plot.data.shrinker
+      filter(risk %in% c(shrinkers[k], "neyman", "cr")) %>%
+      filter(estimator %in% c(estimators[k], "dm"))
 
     # plot results
     mse.path.shrinker.plot <- gen.mse.path.plot(
-        plot.data.shrinker, log.mse = TRUE,
-        max.y = max.y, min.y = min.y
-      )
-      panel.plots[[j]] <- mse.path.shrinker.plot
-    }
+      plot.data.shrinker, log.mse = TRUE,
+      max.y = max.y, min.y = min.y
+    )
+    panel.plots[[k]] <- mse.path.shrinker.plot
+  }
 
-    panel <- grid.arrange(grobs = panel.plots, ncol = 3)
+  panel <- grid.arrange(grobs = panel.plots, ncol = 3)
 
-    # make sure names are unique
-    plot.name <- paste0("plot_", run, "_panel_", i, ".png")
-    plot.filename <- paste0(outdir, "/", plot.name)
-    ggsave(filename = plot.filename,
-           panel,
-           width = 14, height = 3.5)
+  # make sure names are unique
+  plot.name <- paste0("plot_", run, "_panel_", i, ".png")
+  plot.filename <- paste0(outdir, "/", plot.name)
+  ggsave(filename = plot.filename,
+         panel,
+         width = 14, height = 3.5)
 
-    plot.files <- c(plot.files, plot.filename)
+  plot.files <- c(plot.files, plot.filename)
 }
 
 if (!dir.exists(here::here("out", outgroupdir, "all_plots")))
