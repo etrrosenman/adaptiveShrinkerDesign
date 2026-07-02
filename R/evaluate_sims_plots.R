@@ -4,11 +4,12 @@
 # create a multi-panel plot by assignment method
 ##################################################################
 
+library(gridExtra)
 library(here)
 library(patchwork)
-library(tidyverse)
 library(RColorBrewer)
-library(gridExtra)
+library(tidyverse)
+
 
 ############################
 # get the file location
@@ -17,7 +18,7 @@ library(gridExtra)
 codedir <- here::here()
 simdir <- here::here("out")
 
-outgroupdir <- "11Jun"
+outgroupdir <- "17Jun"
 outdir.list <- list.dirs(here::here("out", outgroupdir))
 # automatically includes itself as directory, so remove that
 outdir.list <- outdir.list[-1]
@@ -37,6 +38,7 @@ plot.files <- NULL
 for (i in 1:length(outdir.list))
 {
   outdir <- outdir.list[i]
+  print(outdir)
 
   # file list
   files <- list.files(outdir)
@@ -73,7 +75,7 @@ for (i in 1:length(outdir.list))
   # max.y <- quantile(log(plot.data.long$mse), 0.98, na.rm = TRUE)
   # min.y <- quantile(log(plot.data.long$mse), 0.02, na.rm = TRUE)
 
-  shrinkers <- c("stein.min", "dimmery","bock")
+  shrinkers <- c("steinmin", "dimmery","bock")
   estimators <- c("sm", "di", "bk")
 
   panel.plots <- NULL
@@ -97,6 +99,7 @@ for (i in 1:length(outdir.list))
 
     panel <- grid.arrange(grobs = panel.plots, ncol = 3)
 
+    # make sure names are unique
     plot.name <- paste0("plot_", run, "_panel_", i, ".png")
     plot.filename <- paste0(outdir, "/", plot.name)
     ggsave(filename = plot.filename,
@@ -116,7 +119,6 @@ extract.plot.name <- function(file) {
 }
 
 # copy all plots to a single folder
-# make sure names are unique
 for (i in 1:length(plot.files))
 {
   file <- plot.files[i]

@@ -1,7 +1,7 @@
 ##################################################################
 # Simulation parameters
 #
-# Last updated: June 2026
+# Last updated: July 2026
 ##################################################################
 
 ##################################################
@@ -12,9 +12,6 @@
 ##############################
 # type of run
 ##############################
-
-# local?
-local <- FALSE
 
 # save out this run?
 save.run <- TRUE
@@ -50,6 +47,9 @@ if (local)
   # total treatments = K + 1
   K <- 3      # local
   # K <- 6    # cloud
+
+  # risk function
+  riskFunctionName <- "neyman"
 } else
 {
   ##############################
@@ -60,6 +60,7 @@ if (local)
   controlregime <- Sys.getenv("controlregime")
   kappa <- as.numeric(Sys.getenv("kappa"))
   taushape <- Sys.getenv("taushape")
+  riskFunctionName <- Sys.getenv("risk")
 }
 
 # the name of the parameters set (for saving out the run)
@@ -80,11 +81,14 @@ params.set <- paste0("regime_", "K-", K, "_V-", controlregime,
 #                       "dimmery" = calc.dimmery.risk,
 #                       "neyman" = calc.neyman.risk,
 #                       "cr" = "cr")
-riskFunctions <- list("stein.min" = calc_stein_min_risk,
+riskFunctions <- list("steinmin" = calc_stein_min_risk,
                       "bock" = calc_bock_risk,
                       "dimmery" = calc_dimmery_risk,
                       "neyman" = calc.neyman.risk,
                       "cr" = "cr")
+
+riskFunction <- riskFunctions[[riskFunctionName]]
+
 ############
 
 ## estimators

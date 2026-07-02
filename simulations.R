@@ -1,7 +1,7 @@
 ##################################################################
 # Simulations
 #
-# Last updated: June 2026
+# Last updated: July 2026
 ##################################################################
 
 ##################################################
@@ -38,8 +38,6 @@ if (local)
   outdirbase <- Sys.getenv("outdirbase")
 }
 
-
-
 ##################################################
 # Setup
 # functions, files
@@ -67,7 +65,7 @@ print(paste("Taushape:", taushape))
 print(paste("Omega:", paste(round(Omega, 2), collapse = ",")))
 print(paste("Tau:", paste(round(tau, 2), collapse = ",")))
 print(paste("Assignment allocation:",
-            paste(names(riskFunctions), collapse = ",")))
+            paste(names(riskFunction), collapse = ",")))
 
 ##################################################
 # Simulate
@@ -76,28 +74,19 @@ print(paste("Assignment allocation:",
 # seed
 set.seed(seed)
 
-all.results <- list()
+# run experiment
+exp.results <- run.experiment(
+  N, mu0, tau, Omega, b1, n.iters,
+  riskFunction = riskFunction,
+  print.progress = FALSE
+)
 
-for (i in 1:length(riskFunctions))
-{
-  # run experiment
-  exp.results <- run.experiment(
-    N, mu0, tau, Omega, b1, n.iters,
-    riskFunction = riskFunctions[[i]],
-    print.progress = FALSE
-  )
+# exp.results is a tibble with all the experiment results
+# for that risk function
+# each tibble contains results for all estimators
 
-  exp.results <- exp.results %>%
-    add_column(risk = names(riskFunctions)[i], .before = "iter.id")
-
-  # structure: a list where each component corresponds to a risk function,
-  # and contains a tibble with all the experiment results
-  # for that risk function
-  # each tibble contains results for all estimators
-  all.results[[i]] <- exp.results
-
-  print(i)
-}
+exp.results <- exp.results %>%
+  add_column(risk = riskFunctionName, .before = "iter.id")
 
 print("Completed simulation runs")
 
@@ -108,8 +97,7 @@ print("Completed simulation runs")
 if (gen.plot & !compare.pos.part)
 {
   # calculate mean MSE trajectory across iteration runs
-  exp.mean.trajectories <- lapply(all.results,
-                                  calc.mean.trajectory)
+  exp.mean.trajectories <- calc.mean.trajectory(exp.results)
 
   # construct column names to select
   mse.cols <- unname(sapply(estimators, construct.cols, pos.part = TRUE))
@@ -142,8 +130,7 @@ if (gen.plot & !compare.pos.part)
 if (compare.pos.part)
 {
   # calculate mean MSE trajectory across iteration runs
-  exp.mean.trajectories <- lapply(all.results,
-                                  calc.mean.trajectory)
+  exp.mean.trajectories <- calc.mean.trajectory(exp.results)
 
   mse.bas.cols <- unname(sapply(estimators, construct.cols, pos.part = FALSE))
   mse.pos.cols <- unname(sapply(estimators, construct.cols, pos.part = TRUE))
@@ -191,6 +178,7 @@ if (save.run)
     tau = tau,
     Omega = Omega,
     kappa = kappa,
+    hetero = hetero,
     controlregime = controlregime,
     taushape = taushape,
     risk.function.names = names(riskFunctions),
@@ -200,13 +188,13 @@ if (save.run)
   saveRDS(params, file = paste0(outdir, params.filename))
 
   # save out simulation results
-  sim.filename <- paste0("sim_", run, ".rds")
-  saveRDS(all.results, file = paste0(outdir, sim.filename))
+  sim.filename <- paste0("sim_", run, "_", riskFunctionName, ".rds")
+  saveRDS(exp.results, file = paste0(outdir, sim.filename))
 
   # save plot
   if (gen.plot)
   {
-    plot.filename <- paste0("plot_", run, ".png")
+    plot.filename <- paste0("plot_", run, "_", riskFunctionName, ".png")
     ggsave(filename = paste0(outdir, plot.filename),
            mse.path.plot,
            width = 8, height = 6)

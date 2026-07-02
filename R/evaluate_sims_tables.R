@@ -115,11 +115,11 @@ table.results <- all.results %>%
     risk == "neyman" & estimator == "dm" |
     risk == "bock" & estimator == "bk" |
     risk == "dimmery" & estimator == "di" |
-    risk == "stein.min" & estimator == "sm") %>%
+    risk == "steinmin" & estimator == "sm") %>%
   mutate(risk = case_match(risk,
            "bock" ~ "Bock",
            "dimmery" ~ "Dimmery",
-           "stein.min" ~ "SURE-min",
+           "steinmin" ~ "SURE-min",
            "cr" ~ "Complete randomization",
            "neyman" ~ "Neyman")) %>%
   mutate(estimator = case_match(estimator,

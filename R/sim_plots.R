@@ -6,7 +6,7 @@ plot.colors <- brewer.pal(5, "Dark2")
 
 # convert names to nice labels
 risk.labels <- tibble(
-  risk = c("stein.min", "bock", "dimmery",
+  risk = c("steinmin", "bock", "dimmery",
            "neyman", "cr"),
   plot.label = c("SURE-min", "Bock", "Dimmery",
                  "Neyman", "Complete\nrandomization"),
