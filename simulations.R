@@ -23,8 +23,9 @@ library(purrr)
 library(tidyverse)
 library(Rcpp)
 library(RColorBrewer)
+library(parallel)
 
-local <- FALSE
+local <- TRUE
 
 if (local)
 {
@@ -54,12 +55,56 @@ sourceCpp(paste0(codedir, "/R/sim_helpers_risk.cpp"))
 # load parameters
 source(paste0(codedir, "/params.R"))
 
+outgroup <- format(Sys.Date(), "%Y%m%d")
+base.seed <- seed
+param.grid <- expand.grid(
+  kappa = kappa.grid,
+  taushape = taushape.grid,
+  KEEP.OUT.ATTRS = FALSE,
+  stringsAsFactors = FALSE
+)
+
+for (param.idx in seq_len(nrow(param.grid)))
+{
+  kappa <- param.grid$kappa[param.idx]
+  taushape <- param.grid$taushape[param.idx]
+
+  # the name of the parameters set (for saving out the run)
+  params.set <- paste0("K-", K, "_Kappa-", kappa,
+                       "_Tau-", taushape, "_V-", controlregime)
+
+  # set up unique run name for file names
+  time.start <- Sys.time()
+  run <- format(time.start, format = '%Y%m%d_%H%M%S')
+  seed <- base.seed + param.idx - 1
+
+  # Generate V and use it to generate Omega
+  V <- gen.V(K, hetero = hetero, control_regime = controlregime, seed = seed)
+  Omega <- diag(V, nrow = K + 1, ncol = K + 1)
+
+  # Generate tau
+  n_neyman <- find.neyman.alloc(N = N, V = V, K = K)
+  mu <- gen.mu(V = V,
+               n_neyman = n_neyman,
+               K = K,
+               kappa_target = kappa,
+               tau_shape = taushape,
+               seed = seed)
+  tau <- sapply(mu[2:(K + 1)], function(x){x - mu[1]})
+
 # create folder to save results
-outdir <- paste0(outdirbase, "/out/", params.set, "/")
-if (!dir.exists(outdir)) { dir.create(outdir) }
+outdir <- paste0(outdirbase, "/out/", outgroup, "/", params.set, "/")
+if (!dir.exists(outdir)) { dir.create(outdir, recursive = TRUE) }
+
+if (!exists("parallel.risk.functions")) { parallel.risk.functions <- FALSE }
+if (!exists("parallel.iterations")) { parallel.iterations <- FALSE }
+if (!exists("n.cores")) { n.cores <- NULL }
+if (!exists("gen.panel.plot")) { gen.panel.plot <- FALSE }
+if (!exists("plot.pos.part")) { plot.pos.part <- TRUE }
 
 print(paste("Case:", params.set))
 print(paste("Compare positive part:", compare.pos.part))
+print(paste("Plot positive part:", plot.pos.part))
 print(paste("K:", K))
 print(paste("Control regime:", controlregime))
 print(paste("kappa:", kappa))
@@ -76,27 +121,49 @@ print(paste("Assignment allocation:",
 # seed
 set.seed(seed)
 
-all.results <- list()
-
-for (i in 1:length(riskFunctions))
+run.risk.function <- function(i)
 {
+  print(paste("Running assignment method:", names(riskFunctions)[i]))
+
   # run experiment
   exp.results <- run.experiment(
     N, mu0, tau, Omega, b1, n.iters,
     riskFunction = riskFunctions[[i]],
-    print.progress = FALSE
+    print.progress = TRUE,
+    parallel.iterations = parallel.iterations && !parallel.risk.functions,
+    n.cores = n.cores
   )
 
   exp.results <- exp.results %>%
     add_column(risk = names(riskFunctions)[i], .before = "iter.id")
 
-  # structure: a list where each component corresponds to a risk function,
-  # and contains a tibble with all the experiment results
-  # for that risk function
-  # each tibble contains results for all estimators
-  all.results[[i]] <- exp.results
+  return(exp.results)
+}
 
-  print(i)
+if (parallel.risk.functions && .Platform$OS.type == "windows")
+{
+  warning("parallel.risk.functions uses forked processes and is not available on Windows; running sequentially.")
+  parallel.risk.functions <- FALSE
+}
+
+if (parallel.risk.functions && length(riskFunctions) > 1)
+{
+  if (is.null(n.cores))
+  {
+    n.cores <- max(1, min(length(riskFunctions), detectCores()))
+  }
+
+  print(paste("Running assignment methods in parallel with", n.cores, "workers"))
+
+  all.results <- mclapply(
+    1:length(riskFunctions),
+    run.risk.function,
+    mc.cores = n.cores,
+    mc.set.seed = TRUE
+  )
+} else
+{
+  all.results <- lapply(1:length(riskFunctions), run.risk.function)
 }
 
 print("Completed simulation runs")
@@ -112,10 +179,7 @@ if (gen.plot & !compare.pos.part)
                                   calc.mean.trajectory)
 
   # construct column names to select
-  mse.cols <- unname(sapply(estimators, construct.cols, pos.part = TRUE))
-  # annoying little construction because no positive/base part
-  # distinction for difference in means
-  mse.cols[mse.cols == "mse.dm.pos.mean"] <- "mse.dm.mean"
+  mse.cols <- construct.plot.cols(estimators, pos.part = plot.pos.part)
 
   plot.data.wide <- bind_rows(exp.mean.trajectories) %>%
     dplyr::select(all_of(c("unit.id", "risk", mse.cols)))
@@ -139,7 +203,7 @@ if (gen.plot & !compare.pos.part)
 # Plot: compare positive part
 ##################################################
 
-if (compare.pos.part)
+if (gen.plot & compare.pos.part)
 {
   # calculate mean MSE trajectory across iteration runs
   exp.mean.trajectories <- lapply(all.results,
@@ -177,8 +241,8 @@ if (compare.pos.part)
 # Save
 #########################
 
-if (save.run)
-{
+if (save.run) {
+
   # save a copy of the run parameters
   params <- list(
     seed = seed,
@@ -193,6 +257,7 @@ if (save.run)
     kappa = kappa,
     controlregime = controlregime,
     taushape = taushape,
+    plot.pos.part = plot.pos.part,
     risk.function.names = names(riskFunctions),
     estimators = estimators
   )
@@ -204,13 +269,24 @@ if (save.run)
   saveRDS(all.results, file = paste0(outdir, sim.filename))
 
   # save plot
-  if (gen.plot)
-  {
+  if (gen.plot) {
     plot.filename <- paste0("plot_", run, ".png")
     ggsave(filename = paste0(outdir, plot.filename),
            mse.path.plot,
            width = 8, height = 6)
   }
 
+  if (gen.panel.plot) {
+    called.from.simulations <- TRUE
+    source(paste0(codedir, "/R/evaluate_sims_plots.R"))
+    rm(called.from.simulations)
+    panel.plot.files <- generate.panel.plots(
+      outdir.list = outdir,
+      copy.to.all.plots = FALSE
+    )
+    print(paste("Panel plot saved:", paste(panel.plot.files, collapse = ",")))
+  }
+
   print("Results saved")
+}
 }

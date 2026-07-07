@@ -14,16 +14,32 @@
 ##############################
 
 # local?
-local <- FALSE
+local <- TRUE
 
 # save out this run?
 save.run <- TRUE
 
-# generate plot?
-gen.plot <- TRUE
+# generate the standalone diagnostic plot?
+gen.plot <- FALSE
 
 # compare positive part
-compare.pos.part <- FALSE
+compare.pos.part <- TRUE
+
+# use positive-part shrinkage estimators in trajectory plots?
+# set FALSE to plot the base/non-positive-part versions
+plot.pos.part <- TRUE
+
+# run assignment methods in parallel?
+parallel.risk.functions <- FALSE
+
+# run simulation iterations in parallel within each assignment method?
+parallel.iterations <- TRUE
+
+# number of parallel workers; leave NULL to auto-detect available cores
+n.cores <- NULL
+
+# create the three-panel plot after saving simulation results?
+gen.panel.plot <- TRUE
 
 # regime
 hetero <- "high"
@@ -32,24 +48,25 @@ hetero <- "high"
 # get local or cloud params
 ##############################
 
-if (local)
-{
+if (local) {
+
   # tau: dense or sparse
-  taushape <- "sparse"
+  taushape.grid <- c("sparse", "dense")
+  taushape <- taushape.grid[1]
   # c("sparse", "dense")
 
   # signal to noise ratio
-  kappa <- 3 # rev(c(0, 3, 9))
-  #c(0, 2, 4, 8)
+  kappa.grid <- c(0, 2, 4)
+  kappa <- kappa.grid[1]
 
   # control variance
-  controlregime <- "low"
+  controlregime <- "balanced"
   #c("low", "balanced", "high")
 
   # number of active treatments
   # total treatments = K + 1
-  K <- 3      # local
-  # K <- 6    # cloud
+  #K <- 3      # local
+  K <- 6    # cloud
 } else
 {
   ##############################
@@ -60,11 +77,13 @@ if (local)
   controlregime <- Sys.getenv("controlregime")
   kappa <- as.numeric(Sys.getenv("kappa"))
   taushape <- Sys.getenv("taushape")
+  kappa.grid <- kappa
+  taushape.grid <- taushape
 }
 
 # the name of the parameters set (for saving out the run)
-params.set <- paste0("regime_", "K-", K, "_V-", controlregime,
-                    "_Kappa-", kappa, "_Tau-", taushape)
+params.set <- paste0("K-", K, "_Kappa-", kappa,
+                     "_Tau-", taushape, "_V-", controlregime)
 
 ##############################
 # risks and estimators
@@ -80,9 +99,9 @@ params.set <- paste0("regime_", "K-", K, "_V-", controlregime,
 #                       "dimmery" = calc.dimmery.risk,
 #                       "neyman" = calc.neyman.risk,
 #                       "cr" = "cr")
-riskFunctions <- list("stein.min" = calc_stein_min_risk,
-                      "bock" = calc_bock_risk,
-                      "dimmery" = calc_dimmery_risk,
+riskFunctions <- list("stein.min" = calc_stein_min_risk_fast,
+                      "bock" = calc_bock_risk_fast,
+                      "dimmery" = calc_dimmery_risk_fast,
                       "neyman" = calc.neyman.risk,
                       "cr" = "cr")
 ############
@@ -104,19 +123,19 @@ seed <- as.numeric(as.character(format(time.start, format = '%d%H%M%S')))
 ##################################################
 
 # number of iterations
-n.iters <- 2         # local
-# n.iters <- 1000    # cloud
+#n.iters <- 2         # local
+n.iters <- 1000    # cloud
 
 # number of units in each arm
-n.k <- 50       # local
-# n.k <- 400    # cloud
+#n.k <- 50       # local
+n.k <- 400    # cloud
 
 # number of units in each iteration
 N <- n.k * (K + 1)
 
 # size of first batch
 # for risk minimization: start sequential after first batch
-b1 <- 30
+b1 <- 100
 
 # mean of control group
 mu0 <- 0

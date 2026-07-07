@@ -49,7 +49,9 @@ run.iter <- function(iter.id, N, mu0, tau, Omega, b1,
 run.experiment <- function(
     N, mu0, tau, Omega, b1, n.iters,
     riskFunction = calc.bock.risk,
-    print.progress = TRUE
+    print.progress = TRUE,
+    parallel.iterations = FALSE,
+    n.cores = NULL
 )
 {
   # debug
@@ -57,14 +59,87 @@ run.experiment <- function(
   # riskFunction = calc_bock_risk
   # riskFunction = calc.ney.risk
 
-  # run across all iterations
-  exp.results <- purrr::map(
-    1:n.iters,
-    ~run.iter(.x, N, mu0, tau, Omega, b1,
-              riskFunction, print.progress),
-    .progress = TRUE
-  ) %>%
-  list_rbind()
+  if (parallel.iterations && .Platform$OS.type == "windows")
+  {
+    warning("parallel.iterations uses forked processes and is not available on Windows; running sequentially.")
+    parallel.iterations <- FALSE
+  }
+
+  if (parallel.iterations && n.iters > 1)
+  {
+    if (is.null(n.cores))
+    {
+      n.cores <- max(1, min(n.iters, parallel::detectCores()))
+    }
+
+    iter.seeds <- sample.int(.Machine$integer.max, n.iters)
+    pb <- NULL
+    if (print.progress)
+    {
+      pb <- txtProgressBar(min = 0, max = n.iters, style = 3)
+      on.exit(close(pb), add = TRUE)
+    }
+
+    run.iter.with.seed <- function(iter.id)
+    {
+      set.seed(iter.seeds[iter.id])
+      run.iter(iter.id, N, mu0, tau, Omega, b1,
+               riskFunction, print.progress = FALSE)
+    }
+
+    next.iter <- 1
+    completed <- 0
+    jobs <- list()
+    iter.by.pid <- list()
+    results <- vector("list", n.iters)
+
+    while (completed < n.iters)
+    {
+      while (next.iter <= n.iters && length(jobs) < n.cores)
+      {
+        job <- parallel::mcparallel(
+          run.iter.with.seed(next.iter)
+        )
+        pid <- as.character(job$pid)
+        jobs[[pid]] <- job
+        iter.by.pid[[pid]] <- next.iter
+        next.iter <- next.iter + 1
+      }
+
+      collected <- parallel::mccollect(jobs, wait = FALSE)
+      if (length(collected) == 0)
+      {
+        Sys.sleep(0.1)
+        next
+      }
+
+      for (pid in names(collected))
+      {
+        iter.id <- iter.by.pid[[pid]]
+        results[[iter.id]] <- collected[[pid]]
+        jobs[[pid]] <- NULL
+        iter.by.pid[[pid]] <- NULL
+        completed <- completed + 1
+
+        if (print.progress)
+        {
+          setTxtProgressBar(pb, completed)
+        }
+      }
+    }
+
+    exp.results <- list_rbind(results)
+  } else
+  {
+    # run across all iterations
+    exp.results <- purrr::map(
+      1:n.iters,
+      ~run.iter(.x, N, mu0, tau, Omega, b1,
+                riskFunction, print.progress = FALSE),
+      .progress = print.progress
+    ) %>%
+    list_rbind()
+  }
 
   return(exp.results)
 }
