@@ -41,6 +41,9 @@ n.cores <- NULL
 # create the three-panel plot after saving simulation results?
 gen.panel.plot <- TRUE
 
+# save only per-unit mean MSE trajectories instead of all iteration-level rows?
+save.mean.trajectories.only <- TRUE
+
 # regime
 hetero <- "high"
 
@@ -60,13 +63,13 @@ if (local) {
   kappa <- kappa.grid[1]
 
   # control variance
-  controlregime <- "balanced"
+  controlregime <- "high"
   #c("low", "balanced", "high")
 
   # number of active treatments
   # total treatments = K + 1
   #K <- 3      # local
-  K <- 6    # cloud
+  K <- 12    # cloud
 } else
 {
   ##############################
@@ -83,7 +86,8 @@ if (local) {
 
 # the name of the parameters set (for saving out the run)
 params.set <- paste0("K-", K, "_Kappa-", kappa,
-                     "_Tau-", taushape, "_V-", controlregime)
+                     "_Tau-", taushape, "_Hetero-", hetero,
+                     "_V-", controlregime)
 
 ##############################
 # risks and estimators

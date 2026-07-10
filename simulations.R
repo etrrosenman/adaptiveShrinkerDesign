@@ -63,6 +63,11 @@ param.grid <- expand.grid(
   KEEP.OUT.ATTRS = FALSE,
   stringsAsFactors = FALSE
 )
+param.grid$seed.idx <- seq_len(nrow(param.grid))
+param.grid <- param.grid[
+  param.grid$kappa != 0 | param.grid$taushape == taushape.grid[1],
+]
+rownames(param.grid) <- NULL
 
 for (param.idx in seq_len(nrow(param.grid)))
 {
@@ -71,12 +76,13 @@ for (param.idx in seq_len(nrow(param.grid)))
 
   # the name of the parameters set (for saving out the run)
   params.set <- paste0("K-", K, "_Kappa-", kappa,
-                       "_Tau-", taushape, "_V-", controlregime)
+                       "_Tau-", taushape, "_Hetero-", hetero,
+                       "_V-", controlregime)
 
   # set up unique run name for file names
   time.start <- Sys.time()
   run <- format(time.start, format = '%Y%m%d_%H%M%S')
-  seed <- base.seed + param.idx - 1
+  seed <- base.seed + param.grid$seed.idx[param.idx] - 1
 
   # Generate V and use it to generate Omega
   V <- gen.V(K, hetero = hetero, control_regime = controlregime, seed = seed)
@@ -101,11 +107,13 @@ if (!exists("parallel.iterations")) { parallel.iterations <- FALSE }
 if (!exists("n.cores")) { n.cores <- NULL }
 if (!exists("gen.panel.plot")) { gen.panel.plot <- FALSE }
 if (!exists("plot.pos.part")) { plot.pos.part <- TRUE }
+if (!exists("save.mean.trajectories.only")) { save.mean.trajectories.only <- FALSE }
 
 print(paste("Case:", params.set))
 print(paste("Compare positive part:", compare.pos.part))
 print(paste("Plot positive part:", plot.pos.part))
 print(paste("K:", K))
+print(paste("Heterogeneity:", hetero))
 print(paste("Control regime:", controlregime))
 print(paste("kappa:", kappa))
 print(paste("Taushape:", taushape))
@@ -113,6 +121,7 @@ print(paste("Omega:", paste(round(Omega, 2), collapse = ",")))
 print(paste("Tau:", paste(round(tau, 2), collapse = ",")))
 print(paste("Assignment allocation:",
             paste(names(riskFunctions), collapse = ",")))
+print(paste("Save mean trajectories only:", save.mean.trajectories.only))
 
 ##################################################
 # Simulate
@@ -131,11 +140,20 @@ run.risk.function <- function(i)
     riskFunction = riskFunctions[[i]],
     print.progress = TRUE,
     parallel.iterations = parallel.iterations && !parallel.risk.functions,
+    keep.trajectories = gen.plot || gen.panel.plot || save.mean.trajectories.only,
+    aggregate.iterations = save.mean.trajectories.only,
     n.cores = n.cores
   )
 
-  exp.results <- exp.results %>%
-    add_column(risk = names(riskFunctions)[i], .before = "iter.id")
+  if ("iter.id" %in% names(exp.results))
+  {
+    exp.results <- exp.results %>%
+      add_column(risk = names(riskFunctions)[i], .before = "iter.id")
+  } else
+  {
+    exp.results <- exp.results %>%
+      add_column(risk = names(riskFunctions)[i], .before = "unit.id")
+  }
 
   return(exp.results)
 }
@@ -255,9 +273,11 @@ if (save.run) {
     tau = tau,
     Omega = Omega,
     kappa = kappa,
+    hetero = hetero,
     controlregime = controlregime,
     taushape = taushape,
     plot.pos.part = plot.pos.part,
+    save.mean.trajectories.only = save.mean.trajectories.only,
     risk.function.names = names(riskFunctions),
     estimators = estimators
   )
@@ -270,7 +290,7 @@ if (save.run) {
 
   # save plot
   if (gen.plot) {
-    plot.filename <- paste0("plot_", run, ".png")
+    plot.filename <- paste0(params.set, ".png")
     ggsave(filename = paste0(outdir, plot.filename),
            mse.path.plot,
            width = 8, height = 6)

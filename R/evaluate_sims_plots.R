@@ -45,9 +45,15 @@ get.run.from.outdir <- function(outdir)
   sub("^params_(.*)\\.rds$", "\\1", params.file.path)
 }
 
+get.params.set.from.outdir <- function(outdir)
+{
+  basename(normalizePath(outdir, winslash = "/", mustWork = FALSE))
+}
+
 generate.panel.plot <- function(outdir, plot.index = NULL, plot.pos.part = NULL)
 {
   run <- get.run.from.outdir(outdir)
+  params.set <- get.params.set.from.outdir(outdir)
 
   params.file <- file.path(outdir, paste0("params_", run, ".rds"))
   params <- readRDS(params.file)
@@ -114,8 +120,7 @@ generate.panel.plot <- function(outdir, plot.index = NULL, plot.pos.part = NULL)
 
   panel <- grid.arrange(grobs = panel.plots, ncol = 3)
 
-  plot.suffix <- ifelse(is.null(plot.index), "panel", paste0("panel_", plot.index))
-  plot.name <- paste0("plot_", run, "_", plot.suffix, ".png")
+  plot.name <- paste0(params.set, ".png")
   plot.filename <- file.path(outdir, plot.name)
   ggsave(filename = plot.filename,
          panel,
