@@ -5,7 +5,6 @@
 
 library(here)
 library(MASS)
-library(patchwork)
 library(purrr)
 library(tidyverse)
 library(Rcpp)
@@ -166,7 +165,6 @@ saveRDS(table.wide,
 
 library(knitr)
 kable(table.wide, format = "latex")
-
 
 
 

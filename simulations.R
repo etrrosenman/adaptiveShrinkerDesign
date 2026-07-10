@@ -9,7 +9,7 @@
 # libraries
 ##################################################
 
-# install.packages(c("here", "MASS", "patchwork", "purrr"))
+# install.packages(c("here", "MASS", "purrr"))
 # install.packages(c("tidyverse", "expm", "pracma"))
 # install.packages(c("Rcpp", "RcppArmadillo", "RcppEigen"))
 # install.packages(c("RcppNumerical", "BH"))
@@ -17,7 +17,6 @@
 library(expm)
 library(here)
 library(MASS)
-library(patchwork)
 library(pracma)
 library(purrr)
 library(tidyverse)

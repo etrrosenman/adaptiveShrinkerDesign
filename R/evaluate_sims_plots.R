@@ -5,7 +5,6 @@
 ##################################################################
 
 library(here)
-library(patchwork)
 library(tidyverse)
 library(RColorBrewer)
 library(gridExtra)
