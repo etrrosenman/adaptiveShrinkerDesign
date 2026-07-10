@@ -13,6 +13,9 @@
 # type of run
 ##############################
 
+# local?
+local <- TRUE
+
 # compare positive part
 compare.pos.part <- TRUE
 
@@ -22,47 +25,83 @@ keep.trajectories <- FALSE
 # use optimized Rcpp risk kernels; set FALSE to use reference Rcpp kernels
 use.fast.risk.functions <- TRUE
 
-# parallelize independent simulated trials with forked workers. This works better
-# with sourceCpp-backed risk functions than furrr/PSOCK on macOS/Linux.
+# parallelize independent simulated trials
 runParallel <- TRUE
-detected.cores <- parallel::detectCores()
-if (is.na(detected.cores)) detected.cores <- 2L
-n.cores <- max(1L, detected.cores - 1L)
+
+# number of parallel workers; leave NULL to auto-detect available cores
+n.cores <- NULL
 
 # output controls
-save.run <- FALSE
+save.run <- TRUE
 gen.plot <- FALSE
 
 # regime
 hetero <- "high"
 
 ##############################
-# get local or cloud params
+# simulation regime parameters
 ##############################
 
 # tau: dense or sparse
-taushape <- "dense" # c("sparse", "dense")
+taushape.grid <- c("sparse", "dense")
+taushape <- taushape.grid[1]
 
 # signal to noise ratio
-kappa <- 0 # rev(c(0, 3, 9))
+kappa.grid <- c(0, 2, 4)
+kappa <- kappa.grid[1]
 
 # control variance
-controlregime <- "low" #c("low", "balanced", "high")
+controlregime <- "high"
+# c("low", "balanced", "high")
 
-# number of active treatments (total treatments = K + 1)
-K <- 6      # local
+# number of active treatments
+# total treatments = K + 1
+K <- 6
 
-# the name of the parameters set (for saving out the run)
-params.set <- paste0("regime_", "K-", K, "_V-", controlregime,
-                    "_Kappa-", kappa, "_Tau-", taushape)
+##############################
+# optional cloud overrides
+##############################
+
+get.env.value <- function(name, default)
+{
+  value <- Sys.getenv(name, unset = NA)
+  if (is.na(value) || value == "") default else value
+}
+
+parse.env.numeric <- function(name, default)
+{
+  as.numeric(get.env.value(name, default))
+}
+
+parse.env.numeric.vector <- function(name, default)
+{
+  value <- get.env.value(name, NA)
+  if (is.na(value)) return(default)
+  as.numeric(strsplit(value, ",")[[1]])
+}
+
+parse.env.character.vector <- function(name, default)
+{
+  value <- get.env.value(name, NA)
+  if (is.na(value)) return(default)
+  trimws(strsplit(value, ",")[[1]])
+}
+
+if (!local) {
+  K <- parse.env.numeric("K", K)
+  hetero <- get.env.value("hetero", hetero)
+  controlregime <- get.env.value("controlregime", controlregime)
+
+  kappa.grid <- parse.env.numeric.vector("kappa.grid", kappa.grid)
+  kappa <- parse.env.numeric("kappa", kappa.grid[1])
+
+  taushape.grid <- parse.env.character.vector("taushape.grid", taushape.grid)
+  taushape <- get.env.value("taushape", taushape.grid[1])
+}
 
 ##############################
 # risks and estimators
 ##############################
-
-# treatment allocation strategies (risk function)
-# list of options at end of file
-# riskFunctions <- list("stein.min" = calc.stein.min.risk)
 
 if (use.fast.risk.functions)
 {
@@ -71,6 +110,13 @@ if (use.fast.risk.functions)
                         "dimmery" = calc_dimmery_risk_fast,
                         "neyman" = calc.neyman.risk,
                         "cr" = "cr")
+  riskFunctionObjectNames <- c(
+    "stein.min" = "calc_stein_min_risk_fast",
+    "bock" = "calc_bock_risk_fast",
+    "dimmery" = "calc_dimmery_risk_fast",
+    "neyman" = "calc.neyman.risk",
+    "cr" = NA_character_
+  )
 } else
 {
   riskFunctions <- list("stein.min" = calc_stein_min_risk,
@@ -78,22 +124,24 @@ if (use.fast.risk.functions)
                         "dimmery" = calc_dimmery_risk,
                         "neyman" = calc.neyman.risk,
                         "cr" = "cr")
+  riskFunctionObjectNames <- c(
+    "stein.min" = "calc_stein_min_risk",
+    "bock" = "calc_bock_risk",
+    "dimmery" = "calc_dimmery_risk",
+    "neyman" = "calc.neyman.risk",
+    "cr" = NA_character_
+  )
 }
 
 ## estimators
 estimators <- c("sm", "bk", "di", "dm")
 
 ##############################
-# set directory and seed
+# set seed
 ##############################
 
-# set up unique run name for file names
 time.start <- Sys.time()
-run <- format(time.start, format = '%Y%m%d_%H%M%S')
 seed <- as.numeric(as.character(format(time.start, format = '%d%H%M%S')))
-
-outdir <- paste0(codedir, "/out/", params.set, "/")
-if (save.run && !dir.exists(outdir)) dir.create(outdir, recursive = TRUE)
 
 ##################################################
 # DGP Parameters
@@ -103,7 +151,7 @@ if (save.run && !dir.exists(outdir)) dir.create(outdir, recursive = TRUE)
 n.iters <- 1000
 
 # number of units in each arm
-n.k <- 400       # local
+n.k <- 400
 
 # number of units in each iteration
 N <- n.k * (K + 1)
@@ -114,16 +162,3 @@ b1 <- 100
 
 # mean of control group
 mu0 <- 0
-
-# generate other parameters
-V <- gen.V(K, hetero = hetero, control_regime = controlregime, seed = seed)
-Omega <- diag(V, nrow = K + 1, ncol = K + 1)
-
-n_neyman <- find.neyman.alloc(N = N, V = V, K = K)
-mu <- gen.mu(V = V,
-             n_neyman = n_neyman,
-             K = K,
-             kappa_target = kappa,
-             tau_shape = taushape,
-             seed = seed)
-tau <- sapply(mu[2:(K + 1)], function(x){x - mu[1]})

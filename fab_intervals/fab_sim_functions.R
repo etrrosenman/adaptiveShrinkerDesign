@@ -56,10 +56,12 @@ run.iter <- function(iter.id, N, mu0, tau, Omega, b1,
 run.experiment <- function(
     N, mu0, tau, Omega, b1, n.iters,
     riskFunction = calc.bock.risk,
+    riskFunction.name = NULL,
     keep.trajectories = FALSE,
     parallel = FALSE,
     n.cores = NULL,
     seed = NULL,
+    worker.codedir = getOption("adaptiveShrinkerDesign.codedir", NULL),
     show.progress = TRUE,
     print.progress = TRUE
 )
@@ -90,6 +92,95 @@ run.experiment <- function(
   {
     pb <- txtProgressBar(min = 0, max = n.iters, style = 3)
     on.exit(close(pb), add = TRUE)
+  }
+
+  if (parallel && n.cores > 1L && .Platform$OS.type == "windows")
+  {
+    if (is.null(worker.codedir) || worker.codedir == "")
+    {
+      stop("Windows parallel requires worker.codedir or option('adaptiveShrinkerDesign.codedir').")
+    }
+
+    if (!is.character(riskFunction) && is.null(riskFunction.name))
+    {
+      stop("Windows parallel requires riskFunction.name for function-valued risk functions.")
+    }
+
+    worker.count <- min(n.cores, n.iters)
+    chunk.size <- min(n.iters, max(worker.count, ceiling(n.iters / 100L)))
+    chunks <- split(1:n.iters, ceiling(seq_along(1:n.iters) / chunk.size))
+
+    cl <- parallel::makeCluster(worker.count)
+    on.exit(parallel::stopCluster(cl), add = TRUE)
+
+    init.worker <- function(worker.codedir)
+    {
+      library(expm)
+      library(MASS)
+      library(pracma)
+      library(purrr)
+      library(tibble)
+      library(dplyr)
+      library(Rcpp)
+
+      source(file.path(worker.codedir, "fab_intervals", "fab_sim_helpers.R"))
+      source(file.path(worker.codedir, "R", "sim_helpers_risk.R"))
+      source(file.path(worker.codedir, "fab_intervals", "fab_sim_functions.R"))
+      sourceCpp(file.path(worker.codedir, "R", "sim_helpers_risk.cpp"))
+      NULL
+    }
+
+    for (worker.idx in seq_along(cl))
+    {
+      worker <- cl[worker.idx]
+      class(worker) <- class(cl)
+      parallel::clusterCall(worker, init.worker, worker.codedir)
+    }
+
+    run.one.on.worker <- function(iter.id, N, mu0, tau, Omega, b1,
+                                  iter.seeds, riskFunction,
+                                  riskFunction.name, keep.trajectories)
+    {
+      set.seed(iter.seeds[iter.id])
+      worker.risk.function <- riskFunction
+      if (!is.character(worker.risk.function))
+      {
+        worker.risk.function <- get(riskFunction.name, envir = .GlobalEnv)
+      }
+
+      run.iter(iter.id, N, mu0, tau, Omega, b1,
+               riskFunction = worker.risk.function,
+               keep.trajectories = keep.trajectories,
+               print.progress = FALSE)
+    }
+
+    exp.results <- vector("list", n.iters)
+    completed <- 0L
+    for (chunk in chunks)
+    {
+      chunk.results <- parallel::parLapplyLB(
+        cl,
+        chunk,
+        run.one.on.worker,
+        N = N,
+        mu0 = mu0,
+        tau = tau,
+        Omega = Omega,
+        b1 = b1,
+        iter.seeds = iter.seeds,
+        riskFunction = riskFunction,
+        riskFunction.name = riskFunction.name,
+        keep.trajectories = keep.trajectories
+      )
+      exp.results[chunk] <- chunk.results
+      completed <- completed + length(chunk)
+      if (show.progress) setTxtProgressBar(pb, completed)
+    }
+
+    exp.results <- exp.results %>%
+      list_rbind()
+
+    return(exp.results)
   }
 
   # Forked workers inherit sourceCpp symbols, avoiding furrr/PSOCK serialization

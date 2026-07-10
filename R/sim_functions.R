@@ -125,8 +125,8 @@ run.experiment <- function(
       cl <- parallel::makeCluster(worker.count)
       on.exit(parallel::stopCluster(cl), add = TRUE)
 
-      parallel::clusterExport(cl, "worker.codedir", envir = environment())
-      parallel::clusterEvalQ(cl, {
+      init.worker <- function(worker.codedir)
+      {
         library(expm)
         library(MASS)
         library(pracma)
@@ -140,7 +140,14 @@ run.experiment <- function(
         source(file.path(worker.codedir, "R", "sim_functions.R"))
         sourceCpp(file.path(worker.codedir, "R", "sim_helpers_risk.cpp"))
         NULL
-      })
+      }
+
+      for (worker.idx in seq_along(cl))
+      {
+        worker <- cl[worker.idx]
+        class(worker) <- class(cl)
+        parallel::clusterCall(worker, init.worker, worker.codedir)
+      }
 
       run.iter.on.worker <- function(iter.id, N, mu0, tau, Omega, b1,
                                      iter.seeds, riskFunction,

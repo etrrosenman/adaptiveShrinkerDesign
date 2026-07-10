@@ -12,16 +12,17 @@
 library(expm)
 library(here)
 library(MASS)
-library(patchwork)
 library(pracma)
 library(purrr)
 library(tidyverse)
 library(Rcpp)
 library(RColorBrewer)
-library(progress)
 
-# local
-codedir <- here::here()
+codedir <- Sys.getenv("codedir", unset = here::here())
+outdirbase <- Sys.getenv("outdirbase", unset = here::here())
+if (codedir == "") { codedir <- here::here() }
+if (outdirbase == "") { outdirbase <- here::here() }
+options(adaptiveShrinkerDesign.codedir = codedir)
 
 ##################################################
 # Setup
@@ -36,9 +37,53 @@ sourceCpp(paste0(codedir, "/R/sim_helpers_risk.cpp"))
 # load parameters
 source(paste0(codedir, "/fab_intervals/fab_params.R"))
 
+outgroup <- format(Sys.Date(), "%Y%m%d")
+base.seed <- seed
+fab.outdir <- file.path(outdirbase, "out", outgroup, "fab_intervals")
+if (save.run && !dir.exists(fab.outdir)) dir.create(fab.outdir, recursive = TRUE)
+all.coverage.tables <- list()
+param.grid <- expand.grid(
+  kappa = kappa.grid,
+  taushape = taushape.grid,
+  KEEP.OUT.ATTRS = FALSE,
+  stringsAsFactors = FALSE
+)
+param.grid$seed.idx <- seq_len(nrow(param.grid))
+param.grid <- param.grid[
+  param.grid$kappa != 0 | param.grid$taushape == taushape.grid[1],
+]
+rownames(param.grid) <- NULL
+
+for (param.idx in seq_len(nrow(param.grid)))
+{
+kappa <- param.grid$kappa[param.idx]
+taushape <- param.grid$taushape[param.idx]
+
+params.set <- paste0("K-", K, "_Kappa-", kappa,
+                     "_Tau-", taushape, "_Hetero-", hetero,
+                     "_V-", controlregime)
+
+time.start <- Sys.time()
+run <- format(time.start, format = '%Y%m%d_%H%M%S')
+seed <- base.seed + param.grid$seed.idx[param.idx] - 1
+
+N <- n.k * (K + 1)
+V <- gen.V(K, hetero = hetero, control_regime = controlregime, seed = seed)
+Omega <- diag(V, nrow = K + 1, ncol = K + 1)
+
+n_neyman <- find.neyman.alloc(N = N, V = V, K = K)
+mu <- gen.mu(V = V,
+             n_neyman = n_neyman,
+             K = K,
+             kappa_target = kappa,
+             tau_shape = taushape,
+             seed = seed)
+tau <- sapply(mu[2:(K + 1)], function(x){x - mu[1]})
+
 print(paste("Case:", params.set))
 print(paste("Compare positive part:", compare.pos.part))
 print(paste("K:", K))
+print(paste("Heterogeneity:", hetero))
 print(paste("Control regime:", controlregime))
 print(paste("kappa:", kappa))
 print(paste("Taushape:", taushape))
@@ -69,6 +114,7 @@ coverageRates <- lapply(1:length(riskFunctions), FUN = function(i) {
   exp.results <- run.experiment(
     N, mu0, tau, Omega, b1, n.iters,
     riskFunction = riskFunctions[[i]],
+    riskFunction.name = riskFunctionObjectNames[[names(riskFunctions)[i]]],
     keep.trajectories = keep.trajectories,
     parallel = runParallel,
     n.cores = n.cores,
@@ -226,6 +272,30 @@ coverageRates <- lapply(1:length(riskFunctions), FUN = function(i) {
 coverageRates <- bind_rows(coverageRates)
 ci.results <- bind_rows(all.cis)
 
+coverageRates <- coverageRates %>%
+  mutate(
+    params.set = params.set,
+    K = K,
+    kappa = kappa,
+    taushape = taushape,
+    hetero = hetero,
+    controlregime = controlregime,
+    .before = "risk"
+  )
+
+ci.results <- ci.results %>%
+  mutate(
+    params.set = params.set,
+    K = K,
+    kappa = kappa,
+    taushape = taushape,
+    hetero = hetero,
+    controlregime = controlregime,
+    .before = "risk"
+  )
+
+all.coverage.tables[[params.set]] <- coverageRates
+
 coverageRates %>%
   select(risk, W, wald_coverage, fab_coverage, yh_fab_coverage) %>%
   pivot_wider(
@@ -274,3 +344,45 @@ coverageRates %>%
 
     .groups = "drop"
   )
+
+if (save.run)
+{
+  params <- list(
+    seed = seed,
+    n.iters = n.iters,
+    K = K,
+    n.k = n.k,
+    N = N,
+    b1 = b1,
+    mu0 = mu0,
+    tau = tau,
+    Omega = Omega,
+    kappa = kappa,
+    hetero = hetero,
+    controlregime = controlregime,
+    taushape = taushape,
+    keep.trajectories = keep.trajectories,
+    use.fast.risk.functions = use.fast.risk.functions,
+    risk.function.names = names(riskFunctions),
+    estimators = estimators
+  )
+
+  saveRDS(params, file = file.path(fab.outdir, paste0(params.set, "_params_", run, ".rds")))
+  saveRDS(coverageRates, file = file.path(fab.outdir, paste0(params.set, "_fab_coverage_", run, ".rds")))
+  saveRDS(ci.results, file = file.path(fab.outdir, paste0(params.set, "_fab_ci_", run, ".rds")))
+  readr::write_csv(coverageRates, file.path(fab.outdir, paste0(params.set, "_fab_coverage_", run, ".csv")))
+
+  print(paste("FAB interval results saved:", fab.outdir))
+}
+}
+
+if (save.run && length(all.coverage.tables) > 0)
+{
+  all.coverage <- bind_rows(all.coverage.tables)
+  combined.run <- format(Sys.time(), format = '%Y%m%d_%H%M%S')
+
+  saveRDS(all.coverage, file = file.path(fab.outdir, paste0("fab_coverage_all_", combined.run, ".rds")))
+  readr::write_csv(all.coverage, file.path(fab.outdir, paste0("fab_coverage_all_", combined.run, ".csv")))
+
+  print(paste("Combined FAB coverage table saved:", fab.outdir))
+}
