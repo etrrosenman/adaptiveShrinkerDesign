@@ -54,23 +54,19 @@ run.iter <- function(iter.id, N, mu0, tau, Omega, b1,
 run.experiment <- function(
     N, mu0, tau, Omega, b1, n.iters,
     riskFunction = calc.bock.risk,
+    riskFunction.name = NULL,
     print.progress = TRUE,
     parallel.iterations = FALSE,
     keep.trajectories = TRUE,
     aggregate.iterations = FALSE,
-    n.cores = NULL
+    n.cores = NULL,
+    worker.codedir = getOption("adaptiveShrinkerDesign.codedir", NULL)
 )
 {
   # debug
   # riskFunction = calc.bock.risk
   # riskFunction = calc_bock_risk
   # riskFunction = calc.ney.risk
-
-  if (parallel.iterations && .Platform$OS.type == "windows")
-  {
-    warning("parallel.iterations uses forked processes and is not available on Windows; running sequentially.")
-    parallel.iterations <- FALSE
-  }
 
   if (parallel.iterations && n.iters > 1)
   {
@@ -95,14 +91,6 @@ run.experiment <- function(
                print.progress = FALSE)
     }
 
-    next.iter <- 1
-    completed <- 0
-    jobs <- list()
-    iter.by.pid <- list()
-    results <- if (aggregate.iterations) NULL else vector("list", n.iters)
-    aggregate.sums <- NULL
-    aggregate.cols <- NULL
-
     add.aggregate.result <- function(result)
     {
       mse.cols <- names(result)[startsWith(names(result), "mse")]
@@ -120,6 +108,118 @@ run.experiment <- function(
         aggregate.sums <<- aggregate.sums + as.matrix(result[aggregate.cols])
       }
     }
+
+    if (.Platform$OS.type == "windows")
+    {
+      if (is.null(worker.codedir) || worker.codedir == "")
+      {
+        stop("Windows parallel.iterations requires worker.codedir or option('adaptiveShrinkerDesign.codedir').")
+      }
+
+      if (!is.character(riskFunction) && is.null(riskFunction.name))
+      {
+        stop("Windows parallel.iterations requires riskFunction.name for function-valued risk functions.")
+      }
+
+      worker.count <- min(n.cores, n.iters)
+      cl <- parallel::makeCluster(worker.count)
+      on.exit(parallel::stopCluster(cl), add = TRUE)
+
+      parallel::clusterExport(cl, "worker.codedir", envir = environment())
+      parallel::clusterEvalQ(cl, {
+        library(expm)
+        library(MASS)
+        library(pracma)
+        library(purrr)
+        library(tibble)
+        library(dplyr)
+        library(Rcpp)
+
+        source(file.path(worker.codedir, "R", "sim_helpers.R"))
+        source(file.path(worker.codedir, "R", "sim_helpers_risk.R"))
+        source(file.path(worker.codedir, "R", "sim_functions.R"))
+        sourceCpp(file.path(worker.codedir, "R", "sim_helpers_risk.cpp"))
+        NULL
+      })
+
+      run.iter.on.worker <- function(iter.id, N, mu0, tau, Omega, b1,
+                                     iter.seeds, riskFunction,
+                                     riskFunction.name, keep.trajectories)
+      {
+        set.seed(iter.seeds[iter.id])
+        worker.risk.function <- riskFunction
+        if (!is.character(worker.risk.function))
+        {
+          worker.risk.function <- get(riskFunction.name, envir = .GlobalEnv)
+        }
+
+        run.iter(iter.id, N, mu0, tau, Omega, b1,
+                 worker.risk.function,
+                 keep.trajectories = keep.trajectories,
+                 print.progress = FALSE)
+      }
+
+      aggregate.sums <- NULL
+      aggregate.cols <- NULL
+      completed <- 0L
+      chunk.size <- min(n.iters, max(worker.count, ceiling(n.iters / 100L)))
+      chunks <- split(seq_len(n.iters), ceiling(seq_along(seq_len(n.iters)) / chunk.size))
+      results <- if (aggregate.iterations) NULL else vector("list", n.iters)
+
+      for (chunk in chunks)
+      {
+        chunk.results <- parallel::parLapplyLB(
+          cl,
+          chunk,
+          run.iter.on.worker,
+          N = N,
+          mu0 = mu0,
+          tau = tau,
+          Omega = Omega,
+          b1 = b1,
+          iter.seeds = iter.seeds,
+          riskFunction = riskFunction,
+          riskFunction.name = riskFunction.name,
+          keep.trajectories = keep.trajectories
+        )
+
+        if (aggregate.iterations)
+        {
+          for (result in chunk.results)
+          {
+            add.aggregate.result(result)
+          }
+        } else
+        {
+          results[chunk] <- chunk.results
+        }
+
+        completed <- completed + length(chunk)
+        if (print.progress)
+        {
+          setTxtProgressBar(pb, completed)
+        }
+      }
+
+      if (aggregate.iterations)
+      {
+        exp.results <- as_tibble(aggregate.sums / n.iters)
+        exp.results <- add_column(exp.results, unit.id = seq_len(N), .before = 1)
+      } else
+      {
+        exp.results <- list_rbind(results)
+      }
+
+      return(exp.results)
+    }
+
+    next.iter <- 1
+    completed <- 0
+    jobs <- list()
+    iter.by.pid <- list()
+    results <- if (aggregate.iterations) NULL else vector("list", n.iters)
+    aggregate.sums <- NULL
+    aggregate.cols <- NULL
 
     while (completed < n.iters)
     {

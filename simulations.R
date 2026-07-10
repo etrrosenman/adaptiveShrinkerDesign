@@ -28,6 +28,7 @@ codedir <- Sys.getenv("codedir", unset = here::here())
 outdirbase <- Sys.getenv("outdirbase", unset = here::here())
 if (codedir == "") { codedir <- here::here() }
 if (outdirbase == "") { outdirbase <- here::here() }
+options(adaptiveShrinkerDesign.codedir = codedir)
 
 
 ##################################################
@@ -127,6 +128,7 @@ run.risk.function <- function(i)
   exp.results <- run.experiment(
     N, mu0, tau, Omega, b1, n.iters,
     riskFunction = riskFunctions[[i]],
+    riskFunction.name = riskFunctionObjectNames[[names(riskFunctions)[i]]],
     print.progress = TRUE,
     parallel.iterations = parallel.iterations && !parallel.risk.functions,
     keep.trajectories = gen.plot || gen.panel.plot || save.mean.trajectories.only,

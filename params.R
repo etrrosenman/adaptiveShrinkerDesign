@@ -134,6 +134,13 @@ riskFunctions <- list("stein.min" = calc_stein_min_risk_fast,
                       "dimmery" = calc_dimmery_risk_fast,
                       "neyman" = calc.neyman.risk,
                       "cr" = "cr")
+riskFunctionObjectNames <- c(
+  "stein.min" = "calc_stein_min_risk_fast",
+  "bock" = "calc_bock_risk_fast",
+  "dimmery" = "calc_dimmery_risk_fast",
+  "neyman" = "calc.neyman.risk",
+  "cr" = NA_character_
+)
 ############
 
 ## estimators
