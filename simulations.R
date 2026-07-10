@@ -25,20 +25,10 @@ library(Rcpp)
 library(RColorBrewer)
 library(parallel)
 
-local <- TRUE
-
-if (local)
-{
-  # local
-  codedir <- here::here()
-  outdirbase <- here::here()
-} else
-{
-  # cloud
-  codedir <- Sys.getenv("codedir")
-  outdirbase <- Sys.getenv("outdirbase")
-}
-
+codedir <- Sys.getenv("codedir", unset = here::here())
+outdirbase <- Sys.getenv("outdirbase", unset = here::here())
+if (codedir == "") { codedir <- here::here() }
+if (outdirbase == "") { outdirbase <- here::here() }
 
 
 ##################################################

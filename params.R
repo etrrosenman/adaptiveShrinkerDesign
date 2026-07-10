@@ -48,40 +48,66 @@ save.mean.trajectories.only <- TRUE
 hetero <- "high"
 
 ##############################
-# get local or cloud params
+# simulation regime parameters
 ##############################
 
-if (local) {
+# tau: dense or sparse
+taushape.grid <- c("sparse", "dense")
+taushape <- taushape.grid[1]
+# c("sparse", "dense")
 
-  # tau: dense or sparse
-  taushape.grid <- c("sparse", "dense")
-  taushape <- taushape.grid[1]
-  # c("sparse", "dense")
+# signal to noise ratio
+kappa.grid <- c(0, 2, 4)
+kappa <- kappa.grid[1]
 
-  # signal to noise ratio
-  kappa.grid <- c(0, 2, 4)
-  kappa <- kappa.grid[1]
+# control variance
+controlregime <- "high"
+#c("low", "balanced", "high")
 
-  # control variance
-  controlregime <- "high"
-  #c("low", "balanced", "high")
+# number of active treatments
+# total treatments = K + 1
+#K <- 3      # local
+K <- 12    # cloud
 
-  # number of active treatments
-  # total treatments = K + 1
-  #K <- 3      # local
-  K <- 12    # cloud
-} else
+##############################
+# optional cloud overrides
+##############################
+
+get.env.value <- function(name, default)
 {
-  ##############################
-  # cloud
-  ##############################
+  value <- Sys.getenv(name, unset = NA)
+  if (is.na(value) || value == "") default else value
+}
 
-  K <- as.numeric(Sys.getenv("K"))
-  controlregime <- Sys.getenv("controlregime")
-  kappa <- as.numeric(Sys.getenv("kappa"))
-  taushape <- Sys.getenv("taushape")
-  kappa.grid <- kappa
-  taushape.grid <- taushape
+parse.env.numeric <- function(name, default)
+{
+  as.numeric(get.env.value(name, default))
+}
+
+parse.env.numeric.vector <- function(name, default)
+{
+  value <- get.env.value(name, NA)
+  if (is.na(value)) return(default)
+  as.numeric(strsplit(value, ",")[[1]])
+}
+
+parse.env.character.vector <- function(name, default)
+{
+  value <- get.env.value(name, NA)
+  if (is.na(value)) return(default)
+  trimws(strsplit(value, ",")[[1]])
+}
+
+if (!local) {
+  K <- parse.env.numeric("K", K)
+  hetero <- get.env.value("hetero", hetero)
+  controlregime <- get.env.value("controlregime", controlregime)
+
+  kappa.grid <- parse.env.numeric.vector("kappa.grid", kappa.grid)
+  kappa <- parse.env.numeric("kappa", kappa.grid[1])
+
+  taushape.grid <- parse.env.character.vector("taushape.grid", taushape.grid)
+  taushape <- get.env.value("taushape", taushape.grid[1])
 }
 
 # the name of the parameters set (for saving out the run)
