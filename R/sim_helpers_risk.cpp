@@ -1,16 +1,11 @@
 // [[Rcpp::depends(RcppArmadillo)]]
-// [[Rcpp::depends(RcppEigen)]]
-// [[Rcpp::depends(RcppNumerical)]]
 // [[Rcpp::depends(BH)]]
 
 #include <RcppArmadillo.h>
 #include <Rcpp.h>
-#include <RcppNumerical.h>
 #include <boost/math/quadrature/gauss_kronrod.hpp>
 
-using namespace Eigen;
 using namespace Rcpp;
-using namespace Numer;
 using namespace arma;
 
 // [[Rcpp::export]]
@@ -47,7 +42,7 @@ double calc_bock_risk(const arma::vec& mu, const arma::mat& Sigma) {
  *.****************************************** */
 
 // Integrand for Stein-minimizing shrinker risk
-class Integrand_delta_s : public Func {
+class Integrand_delta_s {
 private:
   const double trSigma;
   const mat A;      // Sigma^T Sigma
@@ -103,7 +98,6 @@ public:
   }
 };
 
-// [[Rcpp::depends(RcppArmadillo, RcppNumerical)]]
 // [[Rcpp::export]]
 double calc_stein_min_risk(const arma::vec& tau_hat,
                            const arma::mat& Sigma_hat) {
@@ -128,13 +122,11 @@ double calc_stein_min_risk(const arma::vec& tau_hat,
   // Integrate from 0 to Inf
   Integrand_delta_s integrand(trSigma, A, B, V, evals, xi);
 
-  double err_est = NA_REAL;
-  int err_code = 0;
-  double integral = integrate(integrand,
-                              0.0,
-                              std::numeric_limits<double>::infinity(),
-                              err_est,
-                              err_code);
+  double integral = boost::math::quadrature::gauss_kronrod<double, 15>::integrate(
+    integrand,
+    0.0,
+    std::numeric_limits<double>::infinity()
+  );
 
   // Match your R return: (1/K) * (trSigma + trSigma * integral)
   return (1.0 / static_cast<double>(K)) * (trSigma + trSigma * integral);
@@ -184,7 +176,7 @@ double h(double t, const mat& A, const mat& V, const vec& D, const vec& xi, int 
 }
 
 // Integrand class
-class Integrand : public Func {
+class Integrand {
 private:
   int K;
   mat B, A_1, A_2, V;
@@ -225,10 +217,11 @@ double calc_dimmery_risk(const vec& tau_hat, const mat& Sigma_hat) {
 
   Integrand integrand(K, Sigma_hat, A_1, A_2, V, xi, D, trSigmaSq);
 
-  double err_est = NA_REAL;
-  int err_code = 0;
-
-  double integral_value = integrate(integrand, 0.0, INFINITY, err_est, err_code);
+  double integral_value = boost::math::quadrature::gauss_kronrod<double, 15>::integrate(
+    integrand,
+    0.0,
+    std::numeric_limits<double>::infinity()
+  );
 
   return (1.0 / K) * (trSigma + integral_value);
 }
@@ -262,7 +255,7 @@ double calc_bock_risk_fast(const arma::vec& mu, const arma::mat& Sigma) {
  *    FAST SURE MIN ESTIMATOR RISK FUNCTION       *
  *.********************************************** */
 
-class Integrand_delta_s_fast : public Func {
+class Integrand_delta_s_fast {
 private:
   const double trSigma;
   const vec evals;
@@ -312,13 +305,11 @@ double calc_stein_min_risk_fast(const arma::vec& tau_hat,
 
   Integrand_delta_s_fast integrand(trSigma, evals, xi_eig);
 
-  double err_est = NA_REAL;
-  int err_code = 0;
-  double integral = integrate(integrand,
-                              0.0,
-                              std::numeric_limits<double>::infinity(),
-                              err_est,
-                              err_code);
+  double integral = boost::math::quadrature::gauss_kronrod<double, 15>::integrate(
+    integrand,
+    0.0,
+    std::numeric_limits<double>::infinity()
+  );
 
   return (1.0 / static_cast<double>(K)) * (trSigma + trSigma * integral);
 }
@@ -346,7 +337,7 @@ double h_fast(double t, const mat& A_eig, const vec& D, const vec& xi_eig) {
   return trace_term + quad_term;
 }
 
-class Integrand_fast : public Func {
+class Integrand_fast {
 private:
   int K;
   mat A_1_eig, A_2_eig;
@@ -395,9 +386,11 @@ double calc_dimmery_risk_fast(const vec& tau_hat, const mat& Sigma_hat) {
 
   Integrand_fast integrand(K, A_1_eig, A_2_eig, xi, xi_eig, D, trSigmaSq);
 
-  double err_est = NA_REAL;
-  int err_code = 0;
-  double integral_value = integrate(integrand, 0.0, INFINITY, err_est, err_code);
+  double integral_value = boost::math::quadrature::gauss_kronrod<double, 15>::integrate(
+    integrand,
+    0.0,
+    std::numeric_limits<double>::infinity()
+  );
 
   return (1.0 / K) * (trSigma + integral_value);
 }
