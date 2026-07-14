@@ -56,7 +56,7 @@ controlregime <- "high"
 
 # number of active treatments
 # total treatments = K + 1
-K <- 6
+K <- 12
 
 ##############################
 # optional cloud overrides

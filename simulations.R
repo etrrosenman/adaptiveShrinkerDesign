@@ -11,8 +11,7 @@
 
 # install.packages(c("here", "MASS", "purrr"))
 # install.packages(c("tidyverse", "expm", "pracma"))
-# install.packages(c("Rcpp", "RcppArmadillo", "RcppEigen"))
-# install.packages(c("RcppNumerical", "BH"))
+# install.packages(c("Rcpp", "RcppArmadillo", "BH"))
 
 library(expm)
 library(here)
