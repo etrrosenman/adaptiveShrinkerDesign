@@ -36,7 +36,7 @@ parallel.risk.functions <- FALSE
 parallel.iterations <- TRUE
 
 # number of parallel workers; leave NULL to auto-detect available cores
-n.cores <- NULL
+n.cores <- 12
 
 # create the three-panel plot after saving simulation results?
 gen.panel.plot <- TRUE
@@ -67,7 +67,7 @@ controlregime <- "high"
 # number of active treatments
 # total treatments = K + 1
 #K <- 3      # local
-K <- 6    # cloud
+K <- 12    # cloud
 
 ##############################
 # optional cloud overrides
