@@ -1,0 +1,22 @@
+\begin{table}[ht]
+\centering
+\begin{tabular}{llrrr}
+\toprule
+Setting & Allocation scheme & Min. Wald coverage & Min. FAB coverage & \makecell{Avg. FAB length\\reduction} \\
+\midrule
+$\kappa=10$, sparse & Balanced & 87\% & 87\% & $-$13\% \\
+ & Neyman & 94\% & 93\% & $-$13\% \\
+ & SURE-min & 92\% & 92\% & $-$12\% \\
+ & Dimmery & 93\% & 91\% & $-$12\% \\
+ & Bock & 88\% & 88\% & $-$12\% \\
+\addlinespace
+$\kappa=10$, dense & Balanced & 92\% & 89\% & $-$10\% \\
+ & Neyman & 89\% & 87\% & $-$7\% \\
+ & SURE-min & 92\% & 93\% & $-$7\% \\
+ & Dimmery & 94\% & 93\% & $-$8\% \\
+ & Bock & 96\% & 93\% & $-$8\% \\
+\bottomrule
+\end{tabular}
+\caption{Diagnostic FAB interval performance for $K=6$ and $\kappa=10$ under high heterogeneity and high control variance, using 100 simulation iterations. Coverage columns report the minimum across the $K$ treatment effects; length reduction is computed as the mean FAB interval length divided by the mean Wald interval length, minus one.}
+\label{tab:k6-kappa10-fab-high-hetero-high-v}
+\end{table}

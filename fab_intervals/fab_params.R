@@ -15,6 +15,10 @@
 
 # local?
 local <- TRUE
+local.env <- Sys.getenv("local", unset = NA)
+if (!is.na(local.env) && local.env != "") {
+  local <- as.logical(local.env)
+}
 
 # compare positive part
 compare.pos.part <- TRUE
@@ -47,7 +51,7 @@ taushape.grid <- c("sparse", "dense")
 taushape <- taushape.grid[1]
 
 # signal to noise ratio
-kappa.grid <- c(0, 2, 4)
+kappa.grid <- 12#c(0, 2, 4)
 kappa <- kappa.grid[1]
 
 # control variance
@@ -56,7 +60,7 @@ controlregime <- "high"
 
 # number of active treatments
 # total treatments = K + 1
-K <- 12
+K <- 6
 
 ##############################
 # optional cloud overrides
@@ -149,6 +153,7 @@ seed <- as.numeric(as.character(format(time.start, format = '%d%H%M%S')))
 
 # number of iterations
 n.iters <- 1000
+n.iters <- parse.env.numeric("n.iters", n.iters)
 
 # number of units in each arm
 n.k <- 400

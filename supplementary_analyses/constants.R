@@ -10,7 +10,7 @@ K_vals <- c(6, 12)
 control_vals <- c("low", "high") #c("low", "balanced", "high")
 
 # New kappa grid
-kappa_vals <- rev(c(0, 3, 9)) #c(0, 2, 4, 8)
+kappa_vals <- c(0, 2, 4)
 
 # Two tau shapes
 tau_shapes <- c("sparse", "dense")
