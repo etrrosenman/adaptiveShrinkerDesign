@@ -30,6 +30,7 @@ grid <- expand.grid(
   stringsAsFactors = FALSE
 ) %>%
   as_tibble() %>%
+  filter(kappa != 0 | tau_shape == tau_shapes[1]) %>%
   mutate(
     N = N_fixed,
     hetero = hetero_fixed,
@@ -66,9 +67,17 @@ for (i in seq_len(nrow(grid))) {
   alloc_list <- solve_allocations_one(K, N, V, mu, verbose = FALSE)
   
   # Plot
-  tag <- glue("K{K}_ctrl-{control_regime}_kappa-{kappa}_shape-{tau_shape}")
+  tag <- if (kappa == 0) {
+    glue("K{K}_ctrl-{control_regime}_kappa-{kappa}")
+  } else {
+    glue("K{K}_ctrl-{control_regime}_kappa-{kappa}_shape-{tau_shape}")
+  }
   title <- glue("Oracle allocations: K={K}, N={N}")
-  subtitle <- glue("control-regime={control_regime}, kappa={kappa}, shape={tau_shape}")
+  subtitle <- if (kappa == 0) {
+    glue("control-regime={control_regime}, kappa={kappa}")
+  } else {
+    glue("control-regime={control_regime}, kappa={kappa}, shape={tau_shape}")
+  }
   
   p <- plot_allocations(alloc_list, K, title = title, subtitle = subtitle)
   
