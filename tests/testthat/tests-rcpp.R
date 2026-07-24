@@ -118,3 +118,33 @@ test_that("Stein min matches for Rcpp and R: Omega2, tau2", {
 
   expect_equal(risk.r, risk.rcpp)
 })
+
+test_that("Fast Rcpp risk kernels match reference Rcpp kernels", {
+
+  set.seed(123)
+  for (K in c(3, 6, 10))
+  {
+    for (case.id in 1:5)
+    {
+      A <- matrix(rnorm(K * K), K, K)
+      Sigma.hat <- crossprod(A) / 100 + diag(runif(K, 0.02, 0.2), K)
+      tau.hat <- rnorm(K)
+
+      expect_equal(
+        calc_bock_risk_fast(tau.hat, Sigma.hat),
+        calc_bock_risk(tau.hat, Sigma.hat),
+        tolerance = 1e-7
+      )
+      expect_equal(
+        calc_stein_min_risk_fast(tau.hat, Sigma.hat),
+        calc_stein_min_risk(tau.hat, Sigma.hat),
+        tolerance = 1e-7
+      )
+      expect_equal(
+        calc_dimmery_risk_fast(tau.hat, Sigma.hat),
+        calc_dimmery_risk(tau.hat, Sigma.hat),
+        tolerance = 1e-7
+      )
+    }
+  }
+})
