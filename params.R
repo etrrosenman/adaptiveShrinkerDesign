@@ -49,7 +49,7 @@ if (local)
   # K <- 6    # cloud
 
   # risk function
-  riskFunctionName <- "steinmin"
+  riskFunctionName <- "stein.min"
 } else
 {
   ##############################
@@ -81,7 +81,7 @@ params.set <- paste0("regime_", "K-", K, "_V-", controlregime,
 #                       "dimmery" = calc.dimmery.risk,
 #                       "neyman" = calc.neyman.risk,
 #                       "cr" = "cr")
-riskFunctions <- list("steinmin" = calc_stein_min_risk,
+riskFunctions <- list("stein.min" = calc_stein_min_risk,
                       "bock" = calc_bock_risk,
                       "dimmery" = calc_dimmery_risk,
                       "neyman" = calc.neyman.risk,
