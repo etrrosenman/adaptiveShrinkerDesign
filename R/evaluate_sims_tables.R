@@ -5,7 +5,6 @@
 
 library(here)
 library(MASS)
-library(patchwork)
 library(purrr)
 library(tidyverse)
 library(Rcpp)
@@ -115,11 +114,11 @@ table.results <- all.results %>%
     risk == "neyman" & estimator == "dm" |
     risk == "bock" & estimator == "bk" |
     risk == "dimmery" & estimator == "di" |
-    risk == "steinmin" & estimator == "sm") %>%
+    risk == "stein.min" & estimator == "sm") %>%
   mutate(risk = case_match(risk,
            "bock" ~ "Bock",
            "dimmery" ~ "Dimmery",
-           "steinmin" ~ "SURE-min",
+           "stein.min" ~ "SURE-min",
            "cr" ~ "Complete randomization",
            "neyman" ~ "Neyman")) %>%
   mutate(estimator = case_match(estimator,
@@ -166,7 +165,6 @@ saveRDS(table.wide,
 
 library(knitr)
 kable(table.wide, format = "latex")
-
 
 
 
