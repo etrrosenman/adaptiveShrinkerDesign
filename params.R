@@ -1,7 +1,7 @@
 ##################################################################
 # Simulation parameters
 #
-# Last updated: July 2026
+# Last updated: June 2026
 ##################################################################
 
 ##################################################
@@ -13,59 +13,107 @@
 # type of run
 ##############################
 
+# local?
+local <- TRUE
+
 # save out this run?
 save.run <- TRUE
 
-# generate plot?
-gen.plot <- TRUE
+# generate the standalone diagnostic plot?
+gen.plot <- FALSE
 
 # compare positive part
-compare.pos.part <- FALSE
+compare.pos.part <- TRUE
+
+# use positive-part shrinkage estimators in trajectory plots?
+# set FALSE to plot the base/non-positive-part versions
+plot.pos.part <- TRUE
+
+# run assignment methods in parallel?
+parallel.risk.functions <- FALSE
+
+# run simulation iterations in parallel within each assignment method?
+parallel.iterations <- TRUE
+
+# number of parallel workers; leave NULL to auto-detect available cores
+n.cores <- 12
+
+# create the three-panel plot after saving simulation results?
+gen.panel.plot <- TRUE
+
+# save only per-unit mean MSE trajectories instead of all iteration-level rows?
+save.mean.trajectories.only <- TRUE
 
 # regime
 hetero <- "high"
 
 ##############################
-# get local or cloud params
+# simulation regime parameters
 ##############################
 
-if (local)
+# tau: dense or sparse
+taushape.grid <- c("sparse", "dense")
+taushape <- taushape.grid[1]
+# c("sparse", "dense")
+
+# signal to noise ratio
+kappa.grid <- c(0, 2, 4)
+kappa <- kappa.grid[1]
+
+# control variance
+controlregime <- "high"
+#c("low", "balanced", "high")
+
+# number of active treatments
+# total treatments = K + 1
+#K <- 3      # local
+K <- 12    # cloud
+
+##############################
+# optional cloud overrides
+##############################
+
+get.env.value <- function(name, default)
 {
-  # tau: dense or sparse
-  taushape <- "sparse"
-  # c("sparse", "dense")
+  value <- Sys.getenv(name, unset = NA)
+  if (is.na(value) || value == "") default else value
+}
 
-  # signal to noise ratio
-  kappa <- 3 # rev(c(0, 3, 9))
-  #c(0, 2, 4, 8)
-
-  # control variance
-  controlregime <- "low"
-  #c("low", "balanced", "high")
-
-  # number of active treatments
-  # total treatments = K + 1
-  K <- 3      # local
-  # K <- 6    # cloud
-
-  # risk function
-  riskFunctionName <- "steinmin"
-} else
+parse.env.numeric <- function(name, default)
 {
-  ##############################
-  # cloud
-  ##############################
+  as.numeric(get.env.value(name, default))
+}
 
-  K <- as.numeric(Sys.getenv("K"))
-  controlregime <- Sys.getenv("controlregime")
-  kappa <- as.numeric(Sys.getenv("kappa"))
-  taushape <- Sys.getenv("taushape")
-  riskFunctionName <- Sys.getenv("risk")
+parse.env.numeric.vector <- function(name, default)
+{
+  value <- get.env.value(name, NA)
+  if (is.na(value)) return(default)
+  as.numeric(strsplit(value, ",")[[1]])
+}
+
+parse.env.character.vector <- function(name, default)
+{
+  value <- get.env.value(name, NA)
+  if (is.na(value)) return(default)
+  trimws(strsplit(value, ",")[[1]])
+}
+
+if (!local) {
+  K <- parse.env.numeric("K", K)
+  hetero <- get.env.value("hetero", hetero)
+  controlregime <- get.env.value("controlregime", controlregime)
+
+  kappa.grid <- parse.env.numeric.vector("kappa.grid", kappa.grid)
+  kappa <- parse.env.numeric("kappa", kappa.grid[1])
+
+  taushape.grid <- parse.env.character.vector("taushape.grid", taushape.grid)
+  taushape <- get.env.value("taushape", taushape.grid[1])
 }
 
 # the name of the parameters set (for saving out the run)
-params.set <- paste0("regime_", "K-", K, "_V-", controlregime,
-                    "_Kappa-", kappa, "_Tau-", taushape)
+params.set <- paste0("K-", K, "_Kappa-", kappa,
+                     "_Tau-", taushape, "_Hetero-", hetero,
+                     "_V-", controlregime)
 
 ##############################
 # risks and estimators
@@ -73,22 +121,26 @@ params.set <- paste0("regime_", "K-", K, "_V-", controlregime,
 
 # treatment allocation strategies (risk function)
 # list of options at end of file
+# riskFunctions <- list("stein.min" = calc.stein.min.risk)
 
 ############
-# riskFunctions <- list("stein.min" = calc.stein.min.risk)
 # riskFunctions <- list("stein.min" = calc.stein.min.risk,
 #                       "bock" = calc.bock.risk,
 #                       "dimmery" = calc.dimmery.risk,
 #                       "neyman" = calc.neyman.risk,
 #                       "cr" = "cr")
-riskFunctions <- list("steinmin" = calc_stein_min_risk,
-                      "bock" = calc_bock_risk,
-                      "dimmery" = calc_dimmery_risk,
+riskFunctions <- list("stein.min" = calc_stein_min_risk_fast,
+                      "bock" = calc_bock_risk_fast,
+                      "dimmery" = calc_dimmery_risk_fast,
                       "neyman" = calc.neyman.risk,
                       "cr" = "cr")
-
-riskFunction <- riskFunctions[[riskFunctionName]]
-
+riskFunctionObjectNames <- c(
+  "stein.min" = "calc_stein_min_risk_fast",
+  "bock" = "calc_bock_risk_fast",
+  "dimmery" = "calc_dimmery_risk_fast",
+  "neyman" = "calc.neyman.risk",
+  "cr" = NA_character_
+)
 ############
 
 ## estimators
@@ -108,19 +160,19 @@ seed <- as.numeric(as.character(format(time.start, format = '%d%H%M%S')))
 ##################################################
 
 # number of iterations
-n.iters <- 2         # local
-# n.iters <- 1000    # cloud
+#n.iters <- 2         # local
+n.iters <- 1000    # cloud
 
 # number of units in each arm
-n.k <- 50       # local
-# n.k <- 400    # cloud
+#n.k <- 50       # local
+n.k <- 400    # cloud
 
 # number of units in each iteration
 N <- n.k * (K + 1)
 
 # size of first batch
 # for risk minimization: start sequential after first batch
-b1 <- 30
+b1 <- 100
 
 # mean of control group
 mu0 <- 0
