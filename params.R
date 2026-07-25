@@ -75,15 +75,19 @@ params.set <- paste0("regime_", "K-", K, "_V-", controlregime,
 # list of options at end of file
 
 ############
-# riskFunctions <- list("stein.min" = calc.stein.min.risk)
 # riskFunctions <- list("stein.min" = calc.stein.min.risk,
 #                       "bock" = calc.bock.risk,
 #                       "dimmery" = calc.dimmery.risk,
 #                       "neyman" = calc.neyman.risk,
 #                       "cr" = "cr")
-riskFunctions <- list("steinmin" = calc_stein_min_risk,
-                      "bock" = calc_bock_risk,
-                      "dimmery" = calc_dimmery_risk,
+# riskFunctions <- list("steinmin" = calc_stein_min_risk,
+#                       "bock" = calc_bock_risk,
+#                       "dimmery" = calc_dimmery_risk,
+#                       "neyman" = calc.neyman.risk,
+#                       "cr" = "cr")
+riskFunctions <- list("steinmin" = calc_stein_min_risk_fast,
+                      "bock" = calc_bock_risk_fast,
+                      "dimmery" = calc_dimmery_risk_fast,
                       "neyman" = calc.neyman.risk,
                       "cr" = "cr")
 

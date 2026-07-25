@@ -1,6 +1,6 @@
 ##################################################################
 # evaluate a simulation that has already been run
-# example: re-generate the plot
+# create a table summarising the output
 ##################################################################
 
 library(here)
@@ -20,11 +20,11 @@ library(gridExtra)
 codedir <- here::here()
 simdir <- here::here("out")
 
-outgroupdir <- "arxiv"
+outgroupdir <- "16Jul"
 outdir.list <- list.dirs(here::here("out", outgroupdir))
 # automatically includes itself as directory, so remove that
 outdir.list <- outdir.list[-1]
-outdir.list <- outdir.list[!grepl("all plots", outdir.list)]
+outdir.list <- outdir.list[!grepl("all_plots", outdir.list)]
 
 ############################
 # load necessary functions

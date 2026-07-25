@@ -17,7 +17,7 @@ library(tidyverse)
 codedir <- here::here()
 simdir <- here::here("out")
 
-outgroupdir <- "2Jul1"
+outgroupdir <- "07Jul24"
 outdir.list <- list.dirs(here::here("out", outgroupdir))
 # automatically includes itself as directory, so remove that
 outdir.list <- outdir.list[-1]
@@ -38,6 +38,10 @@ for (i in 1:length(outdir.list))
 {
   outdir <- outdir.list[i]
   print(outdir)
+
+  # params set
+  params.set <- str_split(outdir, "/")
+  params.set <- params.set[[1]][length(params.set[[1]])]
 
   # file list
   files <- list.files(outdir)
@@ -106,7 +110,7 @@ for (i in 1:length(outdir.list))
   panel <- grid.arrange(grobs = panel.plots, ncol = 3)
 
   # make sure names are unique
-  plot.name <- paste0("plot_", run, "_panel_", i, ".png")
+  plot.name <- paste0("plot_", params.set, "_panel.png")
   plot.filename <- paste0(outdir, "/", plot.name)
   ggsave(filename = plot.filename,
          panel,
@@ -120,15 +124,13 @@ if (!dir.exists(here::here("out", outgroupdir, "all_plots")))
   dir.create(here::here("out", outgroupdir, "all_plots"))
 }
 
-extract.plot.name <- function(file) {
-  substr(file, nchar(file) - 31, nchar(file))
-}
 
 # copy all plots to a single folder
 for (i in 1:length(plot.files))
 {
   file <- plot.files[i]
-  plot.name <- extract.plot.name(file)
+  plot.name <- str_split(file, "/")
+  plot.name <- plot.name[[1]][length(plot.name[[1]])]
   # destination
   dest <- paste0(here::here("out", outgroupdir, "all_plots"), "/", plot.name)
   file.copy(from = file, to = dest)
