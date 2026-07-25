@@ -49,7 +49,7 @@ if (local)
   # K <- 6    # cloud
 
   # risk function
-  riskFunctionName <- "steinmin"
+  riskFunctionName <- "stein.min"
 } else
 {
   ##############################
@@ -112,19 +112,19 @@ seed <- as.numeric(as.character(format(time.start, format = '%d%H%M%S')))
 ##################################################
 
 # number of iterations
-n.iters <- 2         # local
-# n.iters <- 1000    # cloud
+# n.iters <- 2         # local
+n.iters <- 1000    # cloud
 
 # number of units in each arm
-n.k <- 50       # local
-# n.k <- 400    # cloud
+# n.k <- 50       # local
+n.k <- 400    # cloud
 
 # number of units in each iteration
 N <- n.k * (K + 1)
 
 # size of first batch
 # for risk minimization: start sequential after first batch
-b1 <- 30
+b1 <- ceiling(sqrt(N))
 
 # mean of control group
 mu0 <- 0
