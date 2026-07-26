@@ -6,7 +6,7 @@ plot.colors <- brewer.pal(5, "Dark2")
 
 # convert names to nice labels
 risk.labels <- tibble(
-  risk = c("stein.min", "bock", "dimmery",
+  risk = c("steinmin", "bock", "dimmery",
            "neyman", "cr"),
   plot.label = c("SURE-min", "Bock", "Dimmery",
                  "Neyman", "Complete\nrandomization"),
@@ -50,8 +50,7 @@ gen.mse.path.plot <- function(
     log.mse = FALSE,
     max.y = NULL, min.y = NULL,
     annotate.text = NULL,
-    warm.up = 100,
-    burn.in = NULL
+    warm.up = 100
 )
 {
   # warm.up = 100
@@ -59,12 +58,6 @@ gen.mse.path.plot <- function(
   # remove warm-up
   plot.data.long <- plot.data.long %>%
     filter(unit.id > warm.up)
-
-  if (log.mse)
-  {
-    plot.data.long <- plot.data.long %>%
-      filter(mse > 0)
-  }
 
   # for nice labelling
   risk.functions <- sort(unique(plot.data.long$risk))
@@ -79,14 +72,6 @@ gen.mse.path.plot <- function(
                                color = risk,
                                linetype = estimator))
   ylab <- "Mean Squared Error"
-
-  if (!is.null(burn.in))
-  {
-    mse.path.plot <- mse.path.plot +
-      annotate("rect", xmin = 0, xmax = burn.in,
-               ymin = -Inf, ymax = Inf,
-               fill = "grey80", alpha = 0.35)
-  }
 
   mse.path.plot <- mse.path.plot +
     geom_line() +
@@ -107,26 +92,16 @@ gen.mse.path.plot <- function(
     guides(color = guide_legend(order = 1),
            linetype = guide_legend(order = 2))
 
+  if (!is.null(min.y))
+  {
+    mse.path.plot <- mse.path.plot +
+      ylim(min.y, max.y)
+  }
+
   if (log.mse)
   {
     mse.path.plot <- mse.path.plot +
       scale_y_log10()
-  }
-
-  if (!is.null(min.y))
-  {
-    mse.path.plot <- mse.path.plot +
-      coord_cartesian(ylim = c(min.y, max.y))
-  }
-
-  if (!is.null(annotate.text))
-  {
-    x.annotate <- quantile(plot.data.long$unit.id, 0.6)
-    y.annotate <- quantile(plot.data.long$mse, 0.9, na.rm = TRUE)
-    mse.path.plot <- mse.path.plot +
-      annotate("text", x = x.annotate, y = y.annotate,
-               label = annotate.text)
-
   }
 
   return(mse.path.plot)
@@ -147,27 +122,24 @@ gen.mse.pos.plot <- function(
   plot.data.long <- plot.data.long %>%
     filter(unit.id > warm.up)
 
-  if (log.mse)
+  if (!log.mse)
   {
-    plot.data.long <- plot.data.long %>%
-      filter(mse > 0)
+    mse.path.plot <-
+      ggplot(plot.data.long, aes(x = unit.id, y = mse,
+                                 color = estimator,
+                                 linetype = pos.part))
+  } else
+  {
+    mse.path.plot <-
+      ggplot(plot.data.long, aes(x = unit.id, y = mse,
+                                 color = estimator,
+                                 linetype = pos.part))
   }
-
-  mse.path.plot <-
-    ggplot(plot.data.long, aes(x = unit.id, y = mse,
-                               color = estimator,
-                               linetype = pos.part))
 
   mse.path.plot <- mse.path.plot +
     geom_line() +
     xlab("Unit in trial") + ylab("Mean Squared Error") +
     theme_minimal()
-
-  if (log.mse)
-  {
-    mse.path.plot <- mse.path.plot +
-      scale_y_log10()
-  }
 
   return(mse.path.plot)
 }
@@ -192,8 +164,7 @@ calc.mean.trajectory <- function(exp.results)
               # base parts
               mse.bk.bas.mean = mean(mse.bk.bas),
               mse.di.bas.mean = mean(mse.di.bas),
-              mse.sm.bas.mean = mean(mse.sm.bas),
-              .groups = "drop")
+              mse.sm.bas.mean = mean(mse.sm.bas))
   return(mean.data)
 }
 
@@ -212,20 +183,4 @@ construct.cols <- function(x, pos.part = FALSE)
     cols <- paste("mse", x, "pos", "mean", sep = ".")
   }
   return(cols)
-}
-
-construct.plot.cols <- function(estimators, pos.part = TRUE)
-{
-  mse.cols <- unname(sapply(estimators, construct.cols, pos.part = pos.part))
-
-  # no positive/base part distinction for difference in means
-  if (pos.part)
-  {
-    mse.cols[mse.cols == "mse.dm.pos.mean"] <- "mse.dm.mean"
-  } else
-  {
-    mse.cols[mse.cols == "mse.dm.bas.mean"] <- "mse.dm.mean"
-  }
-
-  return(mse.cols)
 }
