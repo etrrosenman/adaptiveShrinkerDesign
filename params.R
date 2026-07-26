@@ -33,23 +33,32 @@ if (local)
 {
   # tau: dense or sparse
   taushape <- "sparse"
+  # options:
   # c("sparse", "dense")
 
   # signal to noise ratio
-  kappa <- 3 # rev(c(0, 3, 9))
+  kappa <- 3
+  # options:
   #c(0, 2, 4, 8)
 
   # control variance
   controlregime <- "low"
+  # options:
   #c("low", "balanced", "high")
 
   # number of active treatments
   # total treatments = K + 1
   K <- 3      # local
-  # K <- 6    # cloud
 
   # risk function
-  riskFunctionName <- "stein.min"
+  riskFunctionName <- "steinmin"
+
+  # number of iterations
+  n.iters <- 2         # local
+
+  # number of units per arm
+  n.k <- 50       # local
+
 } else
 {
   ##############################
@@ -61,6 +70,12 @@ if (local)
   kappa <- as.numeric(Sys.getenv("kappa"))
   taushape <- Sys.getenv("taushape")
   riskFunctionName <- Sys.getenv("risk")
+
+  # number of iterations
+  n.iters <- 1000    # cloud
+
+  # number of units in each arm
+  n.k <- 400    # cloud
 }
 
 # the name of the parameters set (for saving out the run)
@@ -111,15 +126,7 @@ seed <- as.numeric(as.character(format(time.start, format = '%d%H%M%S')))
 # DGP Parameters
 ##################################################
 
-# number of iterations
-# n.iters <- 2         # local
-n.iters <- 1000    # cloud
-
-# number of units in each arm
-# n.k <- 50       # local
-n.k <- 400    # cloud
-
-# number of units in each iteration
+# total number of units in each iteration
 N <- n.k * (K + 1)
 
 # size of first batch
