@@ -35,16 +35,16 @@ make_V_profile <- function(K,
   if (!is.null(seed)) set.seed(seed)
   hetero <- match.arg(hetero)
   control_regime <- match.arg(control_regime)
-  
+
   # Active-arm variances: lognormal-ish spread around 'base'
   # (keeps positive, controlled hetero)
   sdlog <- if (hetero == "low") spread_low else spread_high
   Vk <- rlnorm(K, meanlog = log(base) - 0.5 * sdlog^2, sdlog = sdlog)
-  
+
   V0 <- base
   if (control_regime == "low") V0 <- 0.4 * base
   if (control_regime == "high") V0 <- 2.0 * base
-  
+
   c(V0, Vk)
 }
 
@@ -56,25 +56,25 @@ make_mu_for_delta <- function(V, n_neyman, K,
                               delta_target = 0,
                               seed = NULL) {
   if (!is.null(seed)) set.seed(seed)
-  
+
   # mu is (mu0, mu1,...,muK). We'll set mu0=0 and mu_k = tau_k.
   mu0 <- 0
-  
+
   if (delta_target == 0) {
     return(c(mu0, rep(0, K)))
   }
-  
+
   Sigma <- sigma_from_alloc(n_neyman, V, K)
   Sinv <- solve(Sigma)
-  
+
   # random direction for tau
   tau_dir <- rnorm(K)
   tau_dir <- tau_dir / sqrt(sum(tau_dir^2))
-  
+
   # scale so that tau^T Sigma^{-1} tau = delta_target
   quad <- as.numeric(t(tau_dir) %*% Sinv %*% tau_dir)
   scale <- sqrt(delta_target / quad)
-  
+
   tau <- scale * tau_dir
   c(mu0, tau)
 }
@@ -86,25 +86,25 @@ make_mu_for_delta <- function(V, n_neyman, K,
 solve_allocations_one <- function(K, N, V, mu,
                                   verbose = FALSE) {
   neyman <- neyman_alloc(N, V, K)
-  
+
   bock <- greedy_swap_opt(
     neyman,
     risk_fn = function(n) calc.risk.wrapper(n, mu, V, calc_bock_risk),
     verbose = verbose
   )
-  
+
   stein.min <- greedy_swap_opt(
     neyman,
     risk_fn = function(n) calc.risk.wrapper(n, mu, V, calc_stein_min_risk),
     verbose = verbose
   )
-  
+
   dimmery <- greedy_swap_opt(
     neyman,
     risk_fn = function(n) calc.risk.wrapper(n, mu, V, calc_dimmery_risk),
     verbose = verbose
   )
-  
+
   list(
     neyman = neyman,
     bock = bock$optimum,
@@ -230,14 +230,22 @@ check_greedy_against_continuous <- function(start_alloc,
 plot_allocations <- function(alloc_list, K,
                              title = NULL,
                              subtitle = NULL) {
-  
+
+  plot.colors <- brewer.pal(5, "Dark2")
+  risk.labels <- tibble(
+    risk = c("neyman", "bock", "sure_min", "dimmery"),
+    plot.label = c("Neyman", "Bock", "SURE-min",  "Dimmery"),
+    plot.color = c(plot.colors[1], plot.colors[4],
+                   plot.colors[3],plot.colors[5])
+  )
+
   allocs <- cbind(
     neyman = alloc_list$neyman,
     bock = alloc_list$bock,
     sure_min = alloc_list$stein.min,
     dimmery = alloc_list$dimmery
   )
-  
+
   df <- as.data.frame(allocs) %>%
     mutate(arm = 0:K) %>%
     pivot_longer(
@@ -248,24 +256,33 @@ plot_allocations <- function(alloc_list, K,
     mutate(
       design = factor(design, levels = c("neyman", "bock", "sure_min", "dimmery"))
     )
-  
-  ggplot(df, aes(x = factor(arm), y = n, fill = design)) +
-    geom_col(position = position_dodge(width = 0.85), width = 0.80) +
-    labs(
-      x = "Arm",
-      y = "Allocated sample size",
-      title = title,
-      subtitle = subtitle,
-      fill = NULL
-    ) +
-    theme_bw(base_size = 12) +
-    theme(
-      legend.position = "top",
-      panel.grid.major.x = element_blank(),
-      panel.grid.minor = element_blank(),
-      plot.title = element_text(face = "bold"),
-      axis.text.x = element_text(angle = 0, vjust = 0.5)
-    )
+
+  alloc.plot <-
+    ggplot(df, aes(x = factor(arm), y = n, fill = design)) +
+      geom_col(position = position_dodge(width = 0.85), width = 0.80) +
+      labs(
+        x = "Arm",
+        y = "Allocated sample size",
+        title = title,
+        subtitle = subtitle,
+        fill = NULL
+      ) +
+      theme_bw(base_size = 12) +
+      theme(
+        panel.grid.major.x = element_blank(),
+        panel.grid.minor = element_blank(),
+        plot.title = element_text(face = "bold")
+      ) +
+      scale_fill_manual(
+        name = "Assignment\nmethod",
+        labels = risk.labels$plot.label,
+        values = risk.labels$plot.color,
+        breaks = risk.labels$risk
+      )
+
+  print(alloc.plot)
+
+  return(alloc.plot)
 }
 
 # -----------------------------

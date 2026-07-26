@@ -76,7 +76,7 @@ gen.mse.path.plot <- function(
   mse.path.plot <- mse.path.plot +
     geom_line() +
     xlab("Unit in trial") + ylab(ylab) +
-    theme_minimal() +
+    theme_bw(base_size = 12) +
     scale_color_manual(
       name = "Assignment\nmethod",
       labels = risk.plot.labels$plot.label,
@@ -90,7 +90,16 @@ gen.mse.path.plot <- function(
       breaks = estimator.plot.labels$estimator
     ) +
     guides(color = guide_legend(order = 1),
-           linetype = guide_legend(order = 2))
+           linetype = guide_legend(order = 2)) +
+    theme(
+      panel.grid.major.x = element_blank(),
+      panel.grid.minor = element_blank(),
+      plot.title = element_text(face = "bold")
+    )
+
+
+
+
 
   if (!is.null(min.y))
   {

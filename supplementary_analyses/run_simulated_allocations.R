@@ -1,20 +1,49 @@
+# -----------------------------
+# Run oracle allocation simulations
+#
+# Figure 1 and Figure 2
+#
+# last updated: July 2026
+# -----------------------------
+
 rm(list = ls())
 
-library(tidyverse)
-library(glue)
-library(ggplot2)
 library(expm)
-Rcpp::sourceCpp("~/Documents/GitHub/adaptiveShrinkerDesign/R/sim_helpers_risk.cpp")
-source("~/Documents/GitHub/adaptiveShrinkerDesign/R/sim_helpers_risk.R")
-source("~/Documents/GitHub/adaptiveShrinkerDesign/R/sim_helpers.R")
+library(ggplot2)
+library(glue)
+library(here)
+library(RColorBrewer)
+library(tidyverse)
+
+# -----------------------------
+# KH paths
+# -----------------------------
+
+Rcpp::sourceCpp(here::here("R", "sim_helpers_risk.cpp"))
+source(here::here("R","sim_helpers_risk.R"))
+source(here::here("R", "sim_helpers.R"))
 
 # source the helper functions and constants
-setwd("~/Documents/GitHub/adaptiveShrinkerDesign/supplementary_analyses/")
-source("sim_alloc_batch_helpers.R")
-source("data_gen_helpers.R")
-source("Constants.R")
+source(here::here("supplementary_analyses", "sim_alloc_batch_helpers.R"))
+source(here::here("supplementary_analyses", "data_gen_helpers.R"))
+source(here::here("supplementary_analyses", "constants.R"))
+
+# -----------------------------
+# ER paths
+# -----------------------------
+
+# Rcpp::sourceCpp("~/Documents/GitHub/adaptiveShrinkerDesign/R/sim_helpers_risk.cpp")
+# source("~/Documents/GitHub/adaptiveShrinkerDesign/R/sim_helpers_risk.R")
+# source("~/Documents/GitHub/adaptiveShrinkerDesign/R/sim_helpers.R")
+
+# source the helper functions and constants
+# setwd("~/Documents/GitHub/adaptiveShrinkerDesign/supplementary_analyses/")
+# source("sim_alloc_batch_helpers.R")
+# source("data_gen_helpers.R")
+# source("Constants.R")
 
 # create the output folder
+out_dir <- here::here("supplementary_analyses", "sim_alloc_plots")
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
 #############################################
@@ -44,9 +73,9 @@ grid <- expand.grid(
 meta <- vector("list", nrow(grid))
 
 for (i in seq_len(nrow(grid))) {
-  
+
   row <- grid[i, ]
-  
+
   K <- row$K
   N <- row$N
   control_regime <- row$control_regime
@@ -54,39 +83,39 @@ for (i in seq_len(nrow(grid))) {
   kappa <- row$kappa
   tau_shape <- row$tau_shape
   seed <- row$seed
-  
+
   # Generate V + Neyman + mu
   V <- make_V_profile(K, hetero = hetero, control_regime = control_regime, seed = seed)
   V <- c(V[1], sort(V[-1], decreasing = FALSE)) # sort V so we can interrogate effects
-  
+
   neyman <- neyman_alloc(N, V, K)
   mu <- make_mu_for_kappa_shape(V, neyman, K, kappa_target = kappa, tau_shape = tau_shape, seed = seed + 1)
-  
+
   # Solve allocations
   message(glue("[{i}/{nrow(grid)}] solving: K={K}, ctrl={control_regime}, kappa={kappa}, shape={tau_shape}, seed={seed}"))
   alloc_list <- solve_allocations_one(K, N, V, mu, verbose = FALSE)
-  
+
   # Plot
   tag <- if (kappa == 0) {
     glue("K{K}_ctrl-{control_regime}_kappa-{kappa}")
   } else {
     glue("K{K}_ctrl-{control_regime}_kappa-{kappa}_shape-{tau_shape}")
   }
-  title <- glue("Oracle allocations: K={K}, N={N}")
+  title <- glue("Oracle allocations: K = {K}, N = {N}")
   subtitle <- if (kappa == 0) {
-    glue("control-regime={control_regime}, kappa={kappa}")
+    glue("control-regime = {control_regime}, kappa = {kappa}")
   } else {
-    glue("control-regime={control_regime}, kappa={kappa}, shape={tau_shape}")
+    glue("control-regime = {control_regime}, kappa = {kappa}, shape = {tau_shape}")
   }
-  
+
   p <- plot_allocations(alloc_list, K, title = title, subtitle = subtitle)
-  
+
   # ggsave(
   #   filename = file.path(out_dir, glue("{tag}.pdf")),
   #   plot = p,
   #   width = 7.0, height = 3.4, units = "in", dpi = 300
   # )
-  
+
   ggsave(
     filename = file.path(out_dir, glue("{tag}.png")),
     plot = p,
@@ -96,21 +125,25 @@ for (i in seq_len(nrow(grid))) {
   # -----------------------------
   # Metadata + summaries
   # -----------------------------
-  ney_sum <- alloc_summaries(alloc_list$neyman, V, K) %>% rename_with(~paste0("neyman_", .x))
-  bck_sum <- alloc_summaries(alloc_list$bock, V, K) %>% rename_with(~paste0("bock_", .x))
-  smr_sum <- alloc_summaries(alloc_list$stein.min, V, K) %>% rename_with(~paste0("suremin_", .x))
-  dim_sum <- alloc_summaries(alloc_list$dimmery, V, K) %>% rename_with(~paste0("dimmery_", .x))
-  
+  ney_sum <- alloc_summaries(alloc_list$neyman, V, K) %>%
+    rename_with(~paste0("neyman_", .x))
+  bck_sum <- alloc_summaries(alloc_list$bock, V, K) %>%
+    rename_with(~paste0("bock_", .x))
+  smr_sum <- alloc_summaries(alloc_list$stein.min, V, K) %>%
+    rename_with(~paste0("suremin_", .x))
+  dim_sum <- alloc_summaries(alloc_list$dimmery, V, K) %>%
+    rename_with(~paste0("dimmery_", .x))
+
   # True arm-1 allocations (arm 0 = control, arm 1 = first treatment)
   # IMPORTANT: assumes alloc vectors are length K+1 with indices 1:(K+1)
   # where index 1 is control, index 2 is treatment arm 1, ...
   get_n1 <- function(a) as.integer(a[2])
-  
+
   neyman_n1  <- get_n1(alloc_list$neyman)
   bock_n1    <- get_n1(alloc_list$bock)
   suremin_n1 <- get_n1(alloc_list$stein.min)
   dimmery_n1 <- get_n1(alloc_list$dimmery)
-  
+
   # Also store the full allocation vectors in long form (best for tables/plots)
   alloc_df_i <- tibble(
     tag = tag,
@@ -135,7 +168,7 @@ for (i in seq_len(nrow(grid))) {
       ),
       n_share = n / N
     )
-  
+
   # Scenario-level metadata row (this is what ends up in metadata.csv)
   meta[[i]] <- tibble(
     tag = tag,
@@ -156,7 +189,7 @@ for (i in seq_len(nrow(grid))) {
       dn0_bock = bock_n0 - neyman_n0,
       dn0_suremin = suremin_n0 - neyman_n0,
       dn0_dimmery = dimmery_n0 - neyman_n0,
-      
+
       # NEW: true arm-1 allocations and deltas (relative to Neyman)
       neyman_n1 = neyman_n1,
       bock_n1 = bock_n1,
@@ -166,8 +199,9 @@ for (i in seq_len(nrow(grid))) {
       dn1_suremin = suremin_n1 - neyman_n1,
       dn1_dimmery = dimmery_n1 - neyman_n1
     )
-  
-  # Save the long allocation data incrementally (so you don't lose it if interrupted)
+
+  # Save the long allocation data incrementally
+  # (so you don't lose it if interrupted)
   # (optional but robust)
   alloc_path <- file.path(out_dir, "allocations_long.csv")
   if (!file.exists(alloc_path)) {
@@ -175,7 +209,7 @@ for (i in seq_len(nrow(grid))) {
   } else {
     readr::write_csv(alloc_df_i, alloc_path, append = TRUE)
   }
-  
+
 }
 
 meta_df <- bind_rows(meta)
