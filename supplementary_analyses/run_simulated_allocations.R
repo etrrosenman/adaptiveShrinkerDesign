@@ -1,7 +1,7 @@
 # -----------------------------
 # Run oracle allocation simulations
 #
-# Figure 1 and Figure 2
+# Figure 1-3
 #
 # last updated: July 2026
 # -----------------------------

@@ -10,6 +10,9 @@ execute:
 
 # Table 1
 
+07Jul24
+
+
 ```{r}
 library(here)
 library(kableExtra)
@@ -49,24 +52,25 @@ for (i in seq_len(nrow(table1)))
 table1.flex
 ```
 
-# Table 3
+# Table 2
 
+07Jul24
 
 ```{r}
-table3 <- 
+table2 <- 
   readRDS(paste0(here::here("out", "07Jul26", "all_plots"),
                "/", "results_table.rds"))
 
-colnames(table3) <- short.colnames
+colnames(table2) <- short.colnames
 ```
 
 ```{r}
-table3.flex <- table3 %>% 
+table2.flex <- table2 %>% 
   flextable::flextable()
 
 for (i in seq_len(nrow(table1)))
 {
- table3.flex <- table3.flex %>%
+ table2.flex <- table2.flex %>%
    flextable::bold(
      i = i, 
      j = 4 + which.min(table1[i,c("CR1", "Ney1", "Bock1", "SM1", "Dim1")])) %>%
@@ -74,5 +78,5 @@ for (i in seq_len(nrow(table1)))
      i = i, 
      j = 9 + which.min(table1[i,c("CR2", "Ney2", "Bock2", "SM2", "Dim2")]))
 }
-table3.flex
+table2.flex
 ```
