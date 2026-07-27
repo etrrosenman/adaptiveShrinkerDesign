@@ -141,59 +141,15 @@ mu0 <- 0
 # this should be diagonal
 #######################################
 
-############
-# random version
-############
-# Omega <- diag(runif(K + 1, 0, 1), nrow = K + 1, ncol = K + 1)
-# Case 1
-# Omega <- Omega * (K / sum(diag(Omega)))
-# Case 2
-# Omega <- Omega * (K * 10 /sum(diag(Omega)))
-# Case 3
-# Omega <- Omega * (K * 100 / sum(diag(Omega)))
-############
-
-############
-# non-random version
-############
-# Case 1
-# Omega <- diag(rep(1, K + 1), nrow = K + 1, ncol = K + 1)
-# Case 2
-# Omega <- diag(rep(10, K + 1), nrow = K + 1, ncol = K + 1)
-# Case 3
-# Omega <- diag(rep(100, K + 1), nrow = K + 1, ncol = K + 1)
-############
-
-############
-# random v2
-############
 # Generate V
 V <- gen.V(K, hetero = hetero, control_regime = controlregime, seed = seed)
 # Use to generate Omega
 Omega <- diag(V, nrow = K + 1, ncol = K + 1)
-############
 
 #######################################
 # tau: true treatment effect
 #######################################
 
-############
-# non-random version
-############
-# tau <- c(rep(1 / sqrt(K), K))
-############
-
-############
-# random version
-############
-# tau <- c(runif(K, 0, 1))
-# make sure norm is 1
-# tau <- tau / sqrt(sum(tau^2))
-############
-
-############
-# random version v2
-############
 n_neyman <- find.neyman.alloc(N = N, V = V, K = K)
 mu <- gen.mu(V = V,
              n_neyman = n_neyman,
@@ -208,29 +164,13 @@ tau <- sapply(mu[2:(K + 1)], function(x){x - mu[1]})
 
 ############
 # Reference: list of risk functions
-#   calc.stein.min.risk, calc.bock.risk,
-#   calc.dimmery.risk, calc.neyman.risk
+#   calc.stein.min.risk, calc.bock.risk, calc.dimmery.risk, calc.neyman.risk
 #   "cr" for complete randomization
 # Rccp options
-#   calc_stein_min_risk, calc_bock_risk, calc_dimmery risk
-
+#   calc_stein_min_risk, calc_bock_risk, calc_dimmery_risk
+# Fast options
+#   calc_stein_min_risk_fast, calc_bock_risk_fast, calc_dimmery_risk_fast
+#
 # Reference: list of estimators
 #   difference in means (dm), bock (bk),
 #   stein min (sm), dimmery (di)
-
-
-############
-#  discarded versions of tau
-############
-# tau <- mvrnorm(1, mu = c(rep(1 / sqrt(K), K)), Sigma = Omega)
-# worst case direction for Neyman allocation
-# tau <- eigen(sqrt(Omega[-1, -1]) + sqrt(Omega[1, 1]/K))$vectors[,1]
-############
-
-############
-# discarded versions of Omega
-############
-# Omega <- diag(runif(K + 1, 50, 100))
-# Omega <- diag(seq(from = 5, to = 150, length = K + 1))
-# Omega <- diag(c(100, seq(from = 5, to = 150, length = K)))
-############

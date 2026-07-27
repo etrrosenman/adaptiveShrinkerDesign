@@ -1,0 +1,78 @@
+---
+title: "Replication results"
+format: html
+execute: 
+  echo: false
+  cache: false
+  warning: false
+  message: false
+---
+
+# Table 1
+
+```{r}
+library(here)
+library(kableExtra)
+library(knitr)
+library(tidyverse)
+```
+
+```{r}
+short.colnames <- c("K", "V0", "tau", "kap", 
+                      "CR1", "Ney1", "Bock1", "SM1", "Dim1",
+                      "CR2", "Ney2", "Bock2", "SM2", "Dim2")
+```
+
+```{r}
+table1 <- 
+  readRDS(paste0(here::here("out", "07Jul24", "all_plots"),
+               "/", "results_table.rds"))
+
+colnames(table1) <- short.colnames
+```
+
+
+```{r}
+table1.flex <- table1 %>% 
+  flextable::flextable()
+
+for (i in seq_len(nrow(table1)))
+{
+ table1.flex <- table1.flex %>%
+   flextable::bold(
+     i = i, 
+     j = 4 + which.min(table1[i,c("CR1", "Ney1", "Bock1", "SM1", "Dim1")])) %>%
+   flextable::bold(
+     i = i, 
+     j = 9 + which.min(table1[i,c("CR2", "Ney2", "Bock2", "SM2", "Dim2")]))
+}
+table1.flex
+```
+
+# Table 3
+
+
+```{r}
+table3 <- 
+  readRDS(paste0(here::here("out", "07Jul26", "all_plots"),
+               "/", "results_table.rds"))
+
+colnames(table3) <- short.colnames
+```
+
+```{r}
+table3.flex <- table3 %>% 
+  flextable::flextable()
+
+for (i in seq_len(nrow(table1)))
+{
+ table3.flex <- table3.flex %>%
+   flextable::bold(
+     i = i, 
+     j = 4 + which.min(table1[i,c("CR1", "Ney1", "Bock1", "SM1", "Dim1")])) %>%
+   flextable::bold(
+     i = i, 
+     j = 9 + which.min(table1[i,c("CR2", "Ney2", "Bock2", "SM2", "Dim2")]))
+}
+table3.flex
+```

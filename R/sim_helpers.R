@@ -204,7 +204,6 @@ calc.tau.Sigma <- function(ss, mu.hat, V.hat)
 # generate a Sigma that fits the conditions
 gen.Sigma <- function(K)
 {
-
   eigenvecs <- NULL
   for (k in 1:K)
   {
@@ -239,6 +238,7 @@ gen.Sigma <- function(K)
 # generate Omega that fits the conditions
 # currently not in use
 ############################
+
 gen.Omega <- function(K)
 {
 

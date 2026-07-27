@@ -59,6 +59,12 @@ gen.mse.path.plot <- function(
   plot.data.long <- plot.data.long %>%
     filter(unit.id > warm.up)
 
+  if (log.mse)
+  {
+    plot.data.long <- plot.data.long %>%
+      filter(mse > 0)
+  }
+
   # for nice labelling
   risk.functions <- sort(unique(plot.data.long$risk))
   estimators <- sort(unique(plot.data.long$estimator))
@@ -76,7 +82,7 @@ gen.mse.path.plot <- function(
   mse.path.plot <- mse.path.plot +
     geom_line() +
     xlab("Unit in trial") + ylab(ylab) +
-    theme_bw(base_size = 12) +
+    theme_bw() +
     scale_color_manual(
       name = "Assignment\nmethod",
       labels = risk.plot.labels$plot.label,
@@ -92,25 +98,14 @@ gen.mse.path.plot <- function(
     guides(color = guide_legend(order = 1),
            linetype = guide_legend(order = 2)) +
     theme(
-      panel.grid.major.x = element_blank(),
-      panel.grid.minor = element_blank(),
-      plot.title = element_text(face = "bold")
+      panel.grid.minor = element_blank()
     )
-
-
-
-
-
-  if (!is.null(min.y))
-  {
-    mse.path.plot <- mse.path.plot +
-      ylim(min.y, max.y)
-  }
 
   if (log.mse)
   {
     mse.path.plot <- mse.path.plot +
-      scale_y_log10()
+      scale_y_log10() +
+      coord_cartesian(ylim = c(min.y, max.y))
   }
 
   return(mse.path.plot)

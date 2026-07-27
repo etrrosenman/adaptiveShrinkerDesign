@@ -62,6 +62,7 @@ for (i in 1:length(outdir.list))
   {
     # j <- 1
     print(j)
+
     # simulation run
     sims.filename <- paste0(outdir, "/", sim.files[j])
     sims[[j]] <- readRDS(sims.filename)
@@ -82,8 +83,13 @@ for (i in 1:length(outdir.list))
     dplyr::select(all_of(c("unit.id", "risk", mse.cols)))
 
   plot.data.long <- gen.plot.data.long(plot.data.wide)
-  max.y <- max(log(plot.data.long$mse), na.rm = TRUE)
-  min.y <- min(log(plot.data.long$mse), na.rm = TRUE)
+  # max.y <- max(log(plot.data.long$mse, base = 10), na.rm = TRUE)
+  # min.y <- min(log(plot.data.long$mse, base = 10), na.rm = TRUE)
+  # max.y <- max(plot.data.long$mse, na.rm = TRUE)
+  # min.y <- min(plot.data.long$mse, na.rm = TRUE)
+  max.y <- 10^4
+  min.y <- 10^(-1)
+  #min.y <- 0.01
   # max.y <- quantile(log(plot.data.long$mse), 0.98, na.rm = TRUE)
   # min.y <- quantile(log(plot.data.long$mse), 0.02, na.rm = TRUE)
 

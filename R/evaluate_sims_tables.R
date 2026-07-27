@@ -19,7 +19,7 @@ library(gridExtra)
 codedir <- here::here()
 simdir <- here::here("out")
 
-outgroupdir <- "16Jul"
+outgroupdir <- "07Jul26"
 outdir.list <- list.dirs(here::here("out", outgroupdir))
 # automatically includes itself as directory, so remove that
 outdir.list <- outdir.list[-1]
@@ -41,67 +41,73 @@ print(outdir.list)
 for (i in 1:length(outdir.list))
 {
   # i <- 1
+
   print(paste(i, "of", length(outdir.list)))
   outdir <- outdir.list[i]
   print(outdir)
 
   # file list
   files <- list.files(outdir)
+
+  # extract simulations
+  sim.files <- files[grep("sim", files)]
+
+  # parameters
+  # they should be the same for all simulations, so grab the first one
   params.files <- files[grep("params", files)]
+  params.file <- paste0(outdir, "/", params.files[1])
+  params <- readRDS(params.file)
 
-  for (file in params.files)
+  sims <- list()
+
+  # collect together all the simulations
+  for (j in 1:length(sim.files))
   {
-    # file <- params.files[1]
-
-    # extract run
-    run <- substr(file, 8, 22)
-
-    # parameters
-    params.filename <- paste0(outdir, "/params_", run, ".rds")
-    params <- readRDS(params.filename)
+    # j <- 1
+    print(j)
 
     # simulation run
-    sims.filename <- paste0(outdir, "/sim_", run, ".rds")
-    sim <- readRDS(sims.filename)
-
-    estimators <- c("sm", "bk", "di", "dm")
-
-    # calculate mean MSE trajectory across iteration runs
-    exp.mean.trajectories <- lapply(sim, calc.mean.trajectory)
-
-    # construct column names to select
-    mse.cols <- unname(sapply(estimators, construct.cols, pos.part = TRUE))
-    # annoying little construction because no positive/base part
-    # distinction for difference in means
-    mse.cols[mse.cols == "mse.dm.pos.mean"] <- "mse.dm.mean"
-
-    plot.data.wide <- bind_rows(exp.mean.trajectories) %>%
-      dplyr::select(all_of(c("unit.id", "risk", mse.cols)))
-
-    plot.data.long <- gen.plot.data.long(plot.data.wide)
-
-    # extract params
-    kappa <- substr(strsplit(sims.filename, "Kappa")[[1]][2], 2, 2)
-    controlregime <- ifelse(
-      substr(strsplit(sims.filename, "V")[[1]][2], 2, 2) == "h",
-      "high", "low"
-    )
-    taushape <- ifelse(
-      substr(strsplit(sims.filename, "Tau")[[1]][2], 2, 2) == "d",
-      "dense", "sparse"
-    )
-
-    sim.summary <- plot.data.long %>%
-      group_by(risk, estimator) %>%
-      summarise(unit1000 = mse[unit.id == 1000],
-                mean1000 = mean(mse[unit.id >= 1000], na.rm = TRUE)) %>%
-      mutate(kappa = kappa,
-             controlregime = controlregime,
-             taushape = taushape,
-             K = params$K)
-
-    all.results <- bind_rows(all.results, sim.summary)
+    sims.filename <- paste0(outdir, "/", sim.files[j])
+    sims[[j]] <- readRDS(sims.filename)
   }
+
+  # calculate mean MSE trajectory across iteration runs
+  exp.mean.trajectories <- lapply(sims, calc.mean.trajectory)
+
+  estimators <- c("sm", "bk", "di", "dm")
+
+  # construct column names to select
+  mse.cols <- unname(sapply(estimators, construct.cols, pos.part = TRUE))
+  # annoying little construction because no positive/base part
+  # distinction for difference in means
+  mse.cols[mse.cols == "mse.dm.pos.mean"] <- "mse.dm.mean"
+
+  table.data.wide <- bind_rows(exp.mean.trajectories) %>%
+    dplyr::select(all_of(c("unit.id", "risk", mse.cols)))
+
+  table.data.long <- gen.plot.data.long(table.data.wide)
+
+  # extract params
+  kappa <- substr(strsplit(params.file, "Kappa")[[1]][2], 2, 2)
+  controlregime <- ifelse(
+    substr(strsplit(params.file, "V")[[1]][2], 2, 2) == "h",
+    "high", "low"
+  )
+  taushape <- ifelse(
+    substr(strsplit(params.file, "Tau")[[1]][2], 2, 2) == "d",
+    "dense", "sparse"
+  )
+
+  sim.summary <- table.data.long %>%
+    group_by(risk, estimator) %>%
+    summarise(unit1000 = mse[unit.id == 1000],
+              mean1000 = mean(mse[unit.id >= 1000], na.rm = TRUE)) %>%
+    mutate(kappa = kappa,
+           controlregime = controlregime,
+           taushape = taushape,
+           K = params$K)
+
+  all.results <- bind_rows(all.results, sim.summary)
 }
 
 table.results <- all.results %>%
@@ -114,11 +120,11 @@ table.results <- all.results %>%
     risk == "neyman" & estimator == "dm" |
     risk == "bock" & estimator == "bk" |
     risk == "dimmery" & estimator == "di" |
-    risk == "stein.min" & estimator == "sm") %>%
+    risk == "steinmin" & estimator == "sm") %>%
   mutate(risk = case_match(risk,
            "bock" ~ "Bock",
            "dimmery" ~ "Dimmery",
-           "stein.min" ~ "SURE-min",
+           "steinmin" ~ "SURE-min",
            "cr" ~ "Complete randomization",
            "neyman" ~ "Neyman")) %>%
   mutate(estimator = case_match(estimator,
@@ -154,17 +160,22 @@ table.wide <- table.results %>%
 
 head(table.wide)
 
+if (!dir.exists(here::here("out", outgroupdir, "all_plots")))
+{
+  dir.create(here::here("out", outgroupdir, "all_plots"))
+}
+
 
 saveRDS(all.results,
-        paste0(here::here("out", outgroupdir, "all plots"),
+        paste0(here::here("out", outgroupdir, "all_plots"),
                "/", "results_raw.rds"))
 
 saveRDS(table.wide,
-        paste0(here::here("out", outgroupdir, "all plots"),
+        paste0(here::here("out", outgroupdir, "all_plots"),
                "/", "results_table.rds"))
 
 library(knitr)
-kable(table.wide, format = "latex")
+kable(table.wide, format = "latex", booktabs = TRUE)
 
 
 

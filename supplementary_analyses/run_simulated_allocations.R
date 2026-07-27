@@ -117,7 +117,7 @@ for (i in seq_len(nrow(grid))) {
   # )
 
   ggsave(
-    filename = file.path(out_dir, glue("{tag}.png")),
+    filename = file.path(out_dir, paste0("oracle_", glue("{tag}.png"))),
     plot = p,
     width = 7.0, height = 3.4, units = "in", dpi = 300
   )
