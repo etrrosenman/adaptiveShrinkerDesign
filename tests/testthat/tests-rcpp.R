@@ -48,8 +48,10 @@ test_that("Bock matches for Rcpp and R: Omega1, tau1", {
 
   risk.r <- unlist(calc.bock.risk(tau.hat, Sigma.hat)[1,])
   risk.rcpp <- unlist(calc_bock_risk(tau.hat, Sigma.hat))
+  risk.rcpp.fast <- unlist(calc_bock_risk_fast(tau.hat, Sigma.hat))
 
   expect_equal(risk.r, risk.rcpp)
+  expect_equal(risk.r, risk.rcpp.fast)
 })
 
 
@@ -61,8 +63,10 @@ test_that("Dimmery matches for Rcpp and R: Omega1, tau1", {
 
   risk.r <- unlist(calc.dimmery.risk(tau.hat, Sigma.hat)[1,])
   risk.rcpp <- unlist(calc_dimmery_risk(tau.hat, Sigma.hat))
+  risk.rcpp.fast <- unlist(calc_dimmery_risk_fast(tau.hat, Sigma.hat))
 
   expect_equal(risk.r, risk.rcpp)
+  expect_equal(risk.r, risk.rcpp.fast)
 })
 
 test_that("Stein min matches for Rcpp and R: Omega1, tau1", {
@@ -73,8 +77,10 @@ test_that("Stein min matches for Rcpp and R: Omega1, tau1", {
 
   risk.r <- unlist(calc.stein.min.risk(tau.hat, Sigma.hat)[1,])
   risk.rcpp <- unlist(calc_stein_min_risk(tau.hat, Sigma.hat))
+  risk.rcpp.fast <- unlist(calc_stein_min_risk_fast(tau.hat, Sigma.hat))
 
   expect_equal(risk.r, risk.rcpp)
+  expect_equal(risk.r, risk.rcpp.fast)
 })
 
 
@@ -90,8 +96,10 @@ test_that("Bock matches for Rcpp and R: Omega2, tau2", {
 
   risk.r <- unlist(calc.bock.risk(tau.hat, Sigma.hat)[1,])
   risk.rcpp <- unlist(calc_bock_risk(tau.hat, Sigma.hat))
+  risk.rcpp.fast <- unlist(calc_bock_risk_fast(tau.hat, Sigma.hat))
 
   expect_equal(risk.r, risk.rcpp)
+  expect_equal(risk.r, risk.rcpp.fast)
 })
 
 
@@ -103,8 +111,10 @@ test_that("Dimmery matches for Rcpp and R: Omega2, tau2", {
 
   risk.r <- unlist(calc.dimmery.risk(tau.hat, Sigma.hat)[1,])
   risk.rcpp <- unlist(calc_dimmery_risk(tau.hat, Sigma.hat))
+  risk.rcpp.fast <- unlist(calc_dimmery_risk_fast(tau.hat, Sigma.hat))
 
   expect_equal(risk.r, risk.rcpp)
+  expect_equal(risk.r, risk.rcpp.fast)
 })
 
 test_that("Stein min matches for Rcpp and R: Omega2, tau2", {
@@ -115,8 +125,10 @@ test_that("Stein min matches for Rcpp and R: Omega2, tau2", {
 
   risk.r <- unlist(calc.stein.min.risk(tau.hat, Sigma.hat)[1,])
   risk.rcpp <- unlist(calc_stein_min_risk(tau.hat, Sigma.hat))
+  risk.rcpp.fast <- unlist(calc_stein_min_risk_fast(tau.hat, Sigma.hat))
 
   expect_equal(risk.r, risk.rcpp)
+  expect_equal(risk.r, risk.rcpp.fast)
 })
 
 test_that("Fast Rcpp risk kernels match reference Rcpp kernels", {
