@@ -43,7 +43,8 @@ source(here::here("supplementary_analyses", "constants.R"))
 # source("Constants.R")
 
 # create the output folder
-out_dir <- here::here("supplementary_analyses", "sim_alloc_plots")
+# Keep the paired-variance rerun separate from the earlier unpaired outputs.
+out_dir <- here::here("supplementary_analyses", "sim_alloc_plots_paired_V")
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
 #############################################
@@ -63,7 +64,11 @@ grid <- expand.grid(
   mutate(
     N = N_fixed,
     hetero = hetero_fixed,
-    seed = 20000 + row_number()
+    # Reuse the same variance profile across kappa/tau-shape rows within
+    # each (K, control_regime) setting.  Signal generation remains row-specific.
+    V_seed = 10000L + 100L * match(K, K_vals) +
+      match(control_regime, control_vals),
+    mu_seed = 20000L + row_number()
   )
 
 ###############################################
@@ -82,17 +87,18 @@ for (i in seq_len(nrow(grid))) {
   hetero <- row$hetero
   kappa <- row$kappa
   tau_shape <- row$tau_shape
-  seed <- row$seed
+  V_seed <- row$V_seed
+  mu_seed <- row$mu_seed
 
   # Generate V + Neyman + mu
-  V <- make_V_profile(K, hetero = hetero, control_regime = control_regime, seed = seed)
+  V <- make_V_profile(K, hetero = hetero, control_regime = control_regime, seed = V_seed)
   V <- c(V[1], sort(V[-1], decreasing = FALSE)) # sort V so we can interrogate effects
 
   neyman <- neyman_alloc(N, V, K)
-  mu <- make_mu_for_kappa_shape(V, neyman, K, kappa_target = kappa, tau_shape = tau_shape, seed = seed + 1)
+  mu <- make_mu_for_kappa_shape(V, neyman, K, kappa_target = kappa, tau_shape = tau_shape, seed = mu_seed)
 
   # Solve allocations
-  message(glue("[{i}/{nrow(grid)}] solving: K={K}, ctrl={control_regime}, kappa={kappa}, shape={tau_shape}, seed={seed}"))
+  message(glue("[{i}/{nrow(grid)}] solving: K={K}, ctrl={control_regime}, kappa={kappa}, shape={tau_shape}, V_seed={V_seed}, mu_seed={mu_seed}"))
   alloc_list <- solve_allocations_one(K, N, V, mu, verbose = FALSE)
 
   # Plot
@@ -152,7 +158,8 @@ for (i in seq_len(nrow(grid))) {
     control_regime = control_regime,
     kappa = kappa,
     tau_shape = tau_shape,
-    seed = seed
+    V_seed = V_seed,
+    mu_seed = mu_seed
   ) %>%
     tidyr::crossing(
       method = c("neyman", "bock", "sure_min", "dimmery"),
@@ -177,7 +184,8 @@ for (i in seq_len(nrow(grid))) {
     control_regime = control_regime,
     kappa = kappa,
     tau_shape = tau_shape,
-    seed = seed,
+    V_seed = V_seed,
+    mu_seed = mu_seed,
     V0 = V[1],
     Vk_min = min(V[-1]),
     Vk_max = max(V[-1]),

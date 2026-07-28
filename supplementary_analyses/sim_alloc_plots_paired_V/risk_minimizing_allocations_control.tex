@@ -1,0 +1,51 @@
+\begin{table}[ht]
+\centering
+\begin{threeparttable}
+\caption{Risk-minimizing allocations for $N = 1{,}000$: control share.}
+\label{tab:simAll_control}
+
+\small
+\setlength{\tabcolsep}{8pt}
+
+\begin{tabular}{cccccrrr}
+\toprule
+& & & & \multicolumn{1}{c}{Neyman}
+& \multicolumn{3}{c}{$\Delta n_0/N$ (\textit{pp})} \\
+\cmidrule(lr){6-8}
+$K$ & $V_0$ regime & $\bstau$ shape & $\kappa$
+& $n_0^\star/N$ (\%)
+& Bock & SURE-min & Dimmery \\
+\midrule
+6 & high & $-$ & 0 & 38\% & +23 & +13 & +10 \\
+6 & high & dense & 2 & 38\% & +11 & +11 & +7 \\
+6 & high & sparse & 2 & 38\% & +19 & +10 & +8 \\
+6 & high & dense & 4 & 38\% & +6 & +9 & +6 \\
+6 & high & sparse & 4 & 38\% & +16 & +8 & +8 \\
+\midrule
+6 & low & $-$ & 0 & 20\% & +22 & +6 & +4 \\
+6 & low & dense & 2 & 20\% & +12 & +6 & +4 \\
+6 & low & sparse & 2 & 20\% & +19 & +4 & +4 \\
+6 & low & dense & 4 & 20\% & +7 & +6 & +4 \\
+6 & low & sparse & 4 & 20\% & +16 & +3 & +4 \\
+\midrule
+12 & high & $-$ & 0 & 29\% & +38 & +15 & +14 \\
+12 & high & dense & 2 & 29\% & +16 & +12 & +10 \\
+12 & high & sparse & 2 & 29\% & +34 & +14 & +11 \\
+12 & high & dense & 4 & 29\% & +11 & +10 & +9 \\
+12 & high & sparse & 4 & 29\% & +30 & +12 & +11 \\
+\midrule
+12 & low & $-$ & 0 & 15\% & +34 & +7 & +6 \\
+12 & low & dense & 2 & 15\% & +22 & +6 & +5 \\
+12 & low & sparse & 2 & 15\% & +32 & +6 & +5 \\
+12 & low & dense & 4 & 15\% & +14 & +6 & +5 \\
+12 & low & sparse & 4 & 15\% & +29 & +5 & +6 \\
+\bottomrule
+\end{tabular}
+
+\footnotesize
+$\Delta n_0$ represents the change in the proportion of units allocated to the
+control arm relative to the Neyman allocation $n_0^\star$. The Neyman column reports
+percentages, while the remaining columns report percentage-point changes (\textit{pp}).
+
+\end{threeparttable}
+\end{table}

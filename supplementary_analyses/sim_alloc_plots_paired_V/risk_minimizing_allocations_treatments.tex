@@ -1,0 +1,57 @@
+\begin{table}[ht]
+\centering
+\begin{threeparttable}
+\caption{Risk-minimizing allocations for $N = 1{,}000$: treatment-arm shares.}
+\label{tab:simAll_treatments}
+
+\small
+\setlength{\tabcolsep}{8pt}
+
+\begin{tabular}{ccccrrrrrrrr}
+\toprule
+& & & &
+\multicolumn{1}{c}{Neyman}
+& \multicolumn{3}{c}{$\Delta n_1/N$ (\textit{pp})}
+& \multicolumn{1}{c}{Neyman}
+& \multicolumn{3}{c}{$\Delta n_K/N$ (\textit{pp})} \\
+\cmidrule(lr){6-8} \cmidrule(lr){10-12}
+$K$ & $V_0$ regime & $\bstau$ shape & $\kappa$
+& $n_1^\star/N$ (\%)
+& Bock & SURE-min & Dimmery
+& $n_K^\star/N$ (\%)
+& Bock & SURE-min & Dimmery \\
+\midrule
+6 & high & $-$ & 0 & 5\% & $-3$ & $-2$ & $-3$ & 14\% & $-4$ & $-2$ & $-$ \\
+6 & high & dense & 2 & 5\% & $-1$ & $-2$ & $-3$ & 14\% & $-2$ & $-1$ & $+1$ \\
+6 & high & sparse & 2 & 5\% & $-3$ & $-$ & $+4$ & 14\% & $-3$ & $-2$ & $-2$ \\
+6 & high & dense & 4 & 5\% & $-1$ & $-2$ & $-2$ & 14\% & $-1$ & $-2$ & $-3$ \\
+6 & high & sparse & 4 & 5\% & $-3$ & $+2$ & $+6$ & 14\% & $-3$ & $-2$ & $-3$ \\
+\midrule
+6 & low & $-$ & 0 & 9\% & $-4$ & $-2$ & $-2$ & 18\% & $-2$ & $+1$ & $+2$ \\
+6 & low & dense & 2 & 9\% & $-2$ & $-2$ & $-2$ & 18\% & $-1$ & $-$ & $-$ \\
+6 & low & sparse & 2 & 9\% & $-4$ & $+2$ & $+9$ & 18\% & $-2$ & $-$ & $-2$ \\
+6 & low & dense & 4 & 9\% & $-2$ & $-1$ & $+2$ & 18\% & $-$ & $-$ & $+2$ \\
+6 & low & sparse & 4 & 9\% & $-4$ & $+4$ & $+12$ & 18\% & $-1$ & $-1$ & $-4$ \\
+\midrule
+12 & high & $-$ & 0 & 4\% & $-3$ & $-2$ & $-2$ & 8\% & $-4$ & $-1$ & $-$ \\
+12 & high & dense & 2 & 4\% & $-1$ & $-1$ & $-$ & 8\% & $-2$ & $-1$ & $+1$ \\
+12 & high & sparse & 2 & 4\% & $-3$ & $-1$ & $+5$ & 8\% & $-3$ & $-1$ & $-$ \\
+12 & high & dense & 4 & 4\% & $-1$ & $-1$ & $+2$ & 8\% & $-1$ & $-1$ & $-1$ \\
+12 & high & sparse & 4 & 4\% & $-3$ & $-$ & $+8$ & 8\% & $-3$ & $-1$ & $-1$ \\
+\midrule
+12 & low & $-$ & 0 & 4\% & $-3$ & $-1$ & $-2$ & 9\% & $-2$ & $-$ & $+1$ \\
+12 & low & dense & 2 & 4\% & $-2$ & $-1$ & $-1$ & 9\% & $-1$ & $-$ & $+1$ \\
+12 & low & sparse & 2 & 4\% & $-3$ & $-$ & $+7$ & 9\% & $-2$ & $-$ & $-$ \\
+12 & low & dense & 4 & 4\% & $-1$ & $-$ & $+1$ & 9\% & $-1$ & $-$ & $-$ \\
+12 & low & sparse & 4 & 4\% & $-3$ & $+1$ & $+10$ & 9\% & $-2$ & $-$ & $-1$ \\
+\bottomrule
+\end{tabular}
+
+\footnotesize
+$\Delta n_1$ and $\Delta n_K$ denote the change in the proportion of units allocated to
+treatment arms~1 and $K$, respectively, relative to the Neyman allocation values
+$n_1^\star$ and $n_K^\star$. The Neyman columns report percentages, while the
+remaining columns report percentage-point changes (\textit{pp}). Positive values
+indicate reallocations toward the corresponding arm.
+\end{threeparttable}
+\end{table}
