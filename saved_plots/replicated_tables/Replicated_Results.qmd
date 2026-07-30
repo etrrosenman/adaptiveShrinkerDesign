@@ -54,7 +54,7 @@ table1.flex
 
 # Table 2
 
-07Jul24
+07Jul26
 
 ```{r}
 table2 <- 
@@ -79,4 +79,34 @@ for (i in seq_len(nrow(table1)))
      j = 9 + which.min(table1[i,c("CR2", "Ney2", "Bock2", "SM2", "Dim2")]))
 }
 table2.flex
+```
+
+
+# Table 3
+
+07Jul27
+
+```{r}
+table3 <- 
+  readRDS(paste0(here::here("out", "07Jul27", "all_plots"),
+               "/", "results_table.rds"))
+
+colnames(table3) <- short.colnames
+```
+
+```{r}
+table3.flex <- table3 %>% 
+  flextable::flextable()
+
+for (i in seq_len(nrow(table1)))
+{
+ table3.flex <- table3.flex %>%
+   flextable::bold(
+     i = i, 
+     j = 4 + which.min(table1[i,c("CR1", "Ney1", "Bock1", "SM1", "Dim1")])) %>%
+   flextable::bold(
+     i = i, 
+     j = 9 + which.min(table1[i,c("CR2", "Ney2", "Bock2", "SM2", "Dim2")]))
+}
+table3.flex
 ```

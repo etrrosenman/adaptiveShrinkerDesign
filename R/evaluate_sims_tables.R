@@ -19,7 +19,7 @@ library(gridExtra)
 codedir <- here::here()
 simdir <- here::here("out")
 
-outgroupdir <- "07Jul26"
+outgroupdir <- "07Jul24"
 outdir.list <- list.dirs(here::here("out", outgroupdir))
 # automatically includes itself as directory, so remove that
 outdir.list <- outdir.list[-1]
@@ -113,21 +113,21 @@ for (i in 1:length(outdir.list))
 table.results <- all.results %>%
   relocate(K, controlregime, taushape, kappa) %>%
   arrange(K, controlregime, kappa, taushape) %>%
-  mutate(unit1000 = round(unit1000, 2),
-         mean1000 = round(mean1000, 2)) %>%
+  mutate(unit1000 = round(unit1000, 1),
+         mean1000 = round(mean1000, 1)) %>%
   filter(
     risk == "cr" & estimator == "dm" |
     risk == "neyman" & estimator == "dm" |
     risk == "bock" & estimator == "bk" |
     risk == "dimmery" & estimator == "di" |
     risk == "steinmin" & estimator == "sm") %>%
-  mutate(risk = case_match(risk,
+  mutate(risk = recode_values(risk,
            "bock" ~ "Bock",
            "dimmery" ~ "Dimmery",
            "steinmin" ~ "SURE-min",
            "cr" ~ "Complete randomization",
            "neyman" ~ "Neyman")) %>%
-  mutate(estimator = case_match(estimator,
+  mutate(estimator = recode_values(estimator,
           "bk" ~ "Bock",
           "di" ~ "Dimmery",
           "sm" ~ "SURE-min",
@@ -179,3 +179,12 @@ kable(table.wide, format = "latex", booktabs = TRUE)
 
 
 
+# all.results %>%
+#   filter(
+#     risk == "cr" & estimator == "dm" |
+#       risk == "neyman" & estimator == "dm" |
+#       risk == "bock" & estimator == "bk" |
+#       risk == "dimmery" & estimator == "di" |
+#       risk == "steinmin" & estimator == "sm")  %>%
+#   filter(K == 9 & controlregime == "low" &
+#          kappa == 0 & taushape == "sparse")

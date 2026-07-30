@@ -104,7 +104,11 @@ gen.mse.path.plot <- function(
   if (log.mse)
   {
     mse.path.plot <- mse.path.plot +
-      scale_y_log10() +
+      scale_y_log10()
+  }
+  if (!is.null(min.y))
+  {
+    mse.path.plot <- mse.path.plot +
       coord_cartesian(ylim = c(min.y, max.y))
   }
 
