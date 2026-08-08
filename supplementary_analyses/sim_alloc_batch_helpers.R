@@ -278,7 +278,8 @@ plot_allocations <- function(alloc_list, K,
         labels = risk.labels$plot.label,
         values = risk.labels$plot.color,
         breaks = risk.labels$risk
-      )
+      ) +
+      ylim(0, 500)
 
   print(alloc.plot)
 
