@@ -1,0 +1,43 @@
+
+#############
+# LOGIN
+#############
+ssh z3535929@katana.restech.unsw.edu.au
+
+#############
+# RUN A BATCH JOB
+#############
+qsub run_sims.pbs
+
+# USE THIS ONE BY DEFAULT
+qsub -V -koed -o /home/z3535929/potoroo/log -e /home/z3535929/potoroo/log /home/z3535929/potoroo/run_sims.pbs
+
+#############
+# CHECK IN ON JOB
+#############
+qstat -su z3535929
+
+#############
+# DELETE JOB
+#############
+qdel 3771889
+
+#############
+# SCRATCH
+#############
+/srv/scratch/z3535929
+
+#############
+# HOME
+#############
+/home/z3535929/potoroo
+
+#############
+# LOAD R
+#############
+module load r/4.4.0
+
+#############
+# DELETE MULTIPLE JOBS
+#############
+qdel {4088674..4088688}

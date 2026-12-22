@@ -1,0 +1,24 @@
+#!/bin/bash
+
+#PBS -N potoroo
+#PBS -l select=1:ncpus=1:mem=4gb
+#PBS -l walltime=24:00:00
+#PBS -M kristen.hunter@unsw.edu.au
+#PBS -m abe
+
+codedir='/home/z3535929/potoroo/adaptiveShrinkerDesign'
+export codedir
+
+outdirbase='/srv/scratch/z3535929'
+export outdirbase
+
+export kappa
+export controlregime
+export taushape
+export K
+export risk
+export dist
+
+module load r/4.5.1
+
+Rscript /home/z3535929/potoroo/adaptiveShrinkerDesign/simulations.R

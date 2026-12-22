@@ -1,0 +1,102 @@
+#############
+# RUN JOB LOOP
+#############
+for i in $(seq 1 5); do
+
+# print out indexes
+echo “${i}”
+
+# Run R script, and produce output files
+qsub -V -koed -o /home/z3535929/potoroo/log -e /home/z3535929/potoroo/log /home/z3535929/potoroo/run_sims.pbs
+  sleep 12 # pause to be kind to the scheduler and to get unique run IDs
+done
+
+
+#############
+# RUN JOB LOOP
+#############
+
+for i in ${DistList[@]}; do
+  for j in ${KappaList[@]}; do
+    for k in ${ControlList[@]}; do
+      for m in ${TauList[@]}; do
+        for n in ${KList[@]}; do
+          for p in ${RiskList[@]}; do 
+    
+            # assign vars
+            dist=$i
+            kappa=$j
+            controlregime=$k
+            taushape=$m
+            K=$n
+            risk=$p
+
+
+            # print out
+            echo "dist"
+            echo $dist
+            echo "kappa"
+            echo $kappa
+            echo "control regime"
+            echo $controlregime
+            echo "tau shape"
+            echo $taushape
+            echo "K"
+            echo $K
+            echo "risk"
+            echo $risk
+
+            # Run R script, and produce output files
+            qsub -koed -o /home/z3535929/potoroo/log -e /home/z3535929/potoroo/log -v dist=$dist,kappa=$kappa,controlregime=$controlregime,taushape=$taushape,K=$K,risk=$risk /home/z3535929/potoroo/run_sims.pbs
+
+            # pause to be kind to the scheduler and to get unique run IDs
+            sleep 12
+
+          done
+        done
+      done
+    done
+  done
+done
+
+
+#############
+# Full set of combinations
+#############
+
+
+DistList=("normal" "chi" "beta" "t" "exponential")
+KappaList=("0" "2" "4")
+ControlList=("low" "high")
+TauList=("dense" "sparse")
+KList=("6" "9" "12")
+RiskList=("steinmin" "bock" "dimmery" "neyman" "cr")
+
+
+#############
+# one set of params
+# all risks
+# all dists
+#############
+
+
+DistList=("normal" "chi" "beta" "t" "exponential")
+KappaList=("0")
+ControlList=("low")
+TauList=("dense")
+KList=("9")
+RiskList=("steinmin" "bock" "dimmery" "neyman" "cr")
+
+
+#############
+# one set of everything
+# good for testing
+#############
+
+DistList=("normal")
+KappaList=("2")
+ControlList=("high")
+TauList=("dense")
+KList=("9")
+RiskList=("steinmin")
+
