@@ -172,7 +172,8 @@ calc.mean.trajectory <- function(exp.results)
               # base parts
               mse.bk.bas.mean = mean(mse.bk.bas),
               mse.di.bas.mean = mean(mse.di.bas),
-              mse.sm.bas.mean = mean(mse.sm.bas))
+              mse.sm.bas.mean = mean(mse.sm.bas),
+              .groups = "drop_last")
   return(mean.data)
 }
 

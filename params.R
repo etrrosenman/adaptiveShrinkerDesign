@@ -1,7 +1,7 @@
 ##################################################################
 # Simulation parameters
 #
-# Last updated: July 2026
+# Last updated: Dec 2026
 ##################################################################
 
 ##################################################
@@ -46,6 +46,12 @@ if (local)
   # options:
   #c("low", "balanced", "high")
 
+
+  # data generating distribution
+  dist <- "exponential"
+  # options:
+  # "chi" "normal" "beta" "t" "exponential"
+
   # number of active treatments
   # total treatments = K + 1
   K <- 3      # local
@@ -58,6 +64,9 @@ if (local)
 
   # number of units per arm
   n.k <- 50       # local
+
+  # mean of control group
+  mu0 <- 10
 
 } else
 {
@@ -133,9 +142,6 @@ N <- n.k * (K + 1)
 # for risk minimization: start sequential after first batch
 b1 <- ceiling(sqrt(N))
 
-# mean of control group
-mu0 <- 0
-
 #######################################
 # Omega: true covariance matrix of potential outcomes
 # this should be diagonal
@@ -158,6 +164,17 @@ mu <- gen.mu(V = V,
              tau_shape = taushape,
              seed = seed)
 tau <- sapply(mu[2:(K + 1)], function(x){x - mu[1]})
+mu.final <- c(mu0, mu0 + tau)
+
+# special cases for distributions
+if (dist == "chi" | dist == "beta" | dist == "exponential")
+{
+  if (any(mu.final <= 0))
+  {
+    stop(paste("Distribution", dist,
+               "requires positive mean. Please adjust mu0 or tau."))
+  }
+}
 ############
 
 ##############################################################################

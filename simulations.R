@@ -1,7 +1,7 @@
 ##################################################################
 # Simulations
 #
-# Last updated: July 2026
+# Last updated: Dec 2026
 ##################################################################
 
 ##################################################
@@ -64,6 +64,7 @@ print(paste("kappa:", kappa))
 print(paste("Taushape:", taushape))
 print(paste("Omega:", paste(round(Omega, 2), collapse = ",")))
 print(paste("Tau:", paste(round(tau, 2), collapse = ",")))
+print(paste("Distribution:", paste(dist)))
 print(paste("Assignment allocation:", paste(riskFunctionName, collapse = ",")))
 
 ##################################################
@@ -75,7 +76,7 @@ set.seed(seed)
 
 # run experiment
 exp.results <- run.experiment(
-  N, mu0, tau, Omega, b1, n.iters,
+  N, mu0, tau, Omega, DGP, b1, n.iters,
   riskFunction = riskFunction,
   print.progress = FALSE
 )

@@ -427,6 +427,7 @@ gen.mu <- function(
   )
 {
   if (!is.null(seed)) set.seed(seed)
+  print(paste("seed:", seed))
 
   mu0 <- 0
   if (kappa_target == 0) return(c(mu0, rep(0, K)))
@@ -452,16 +453,22 @@ gen.mu <- function(
     stop("Unknown tau_shape: ", tau_shape)
   }
 
+  print(paste("u:", paste(u, collapse = ",")))
+
   # Normalize direction; guard against pathological all-zeros
   if (sum(u^2) == 0) u[1] <- 1
   u <- u / sqrt(sum(u^2))
+
+  print(paste("u:", paste(u, collapse = ",")))
 
   # Scale to hit kappa target: kappa = tau^T Sinv tau
   quad <- as.numeric(t(u) %*% Sinv %*% u)
   scale <- sqrt(kappa_target / quad)
   tau <- scale * u
 
-  c(mu0, tau)
+  print(paste("tau:", paste(tau, collapse = ",")))
+
+  return(c(mu0, tau))
 }
 
 ############################

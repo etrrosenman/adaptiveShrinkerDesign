@@ -7,14 +7,16 @@
 # run iteration given a set of potential outcomes
 ############################
 
-run.iter <- function(iter.id, N, mu0, tau, Omega, b1,
+run.iter <- function(iter.id, N, mu0, tau,
+                     Omega, dist, b1,
                      riskFunction,
                      print.progress = TRUE)
 {
 
   # print.progress = TRUE
+  # iter.id = 1
 
-  Y <- gen.potential.outcomes(N, mu0, tau, Omega)
+  Y <- gen.potential.outcomes(N, mu0, tau, Omega, dist)
 
   # sequential (risk minimization) experiment
   out.iter.rm <- run.rm(Y, b1, riskFunction, print.progress)
@@ -47,7 +49,7 @@ run.iter <- function(iter.id, N, mu0, tau, Omega, b1,
 ############################
 
 run.experiment <- function(
-    N, mu0, tau, Omega, b1, n.iters,
+    N, mu0, tau, Omega, dist, b1, n.iters,
     riskFunction = calc.bock.risk,
     print.progress = TRUE
 )
@@ -60,7 +62,7 @@ run.experiment <- function(
   # run across all iterations
   exp.results <- purrr::map(
     1:n.iters,
-    ~run.iter(.x, N, mu0, tau, Omega, b1,
+    ~run.iter(.x, N, mu0, tau, Omega, dist, b1,
               riskFunction, print.progress),
     .progress = TRUE
   ) %>%
@@ -73,12 +75,57 @@ run.experiment <- function(
 # Generate potential outcomes
 ############################
 
-gen.potential.outcomes <- function(N, mu0, tau, Omega)
+gen.potential.outcomes <- function(N, mu0, tau, Omega, dist)
 {
   # generate true potential outcomes
   K  <- nrow(Omega) - 1
   mu <- c(mu0, mu0 + tau)
-  Y <- mvrnorm(n = N, mu = mu, Sigma = Omega)
+
+  if (dist == "normal")
+  {
+    Y <- mvrnorm(n = N, mu = mu, Sigma = Omega)
+  } else if (dist == "chi")
+  {
+    Y <- matrix(NA, nrow = N, ncol = K + 1)
+
+    # mean of non-central chi square is ncp + k
+    for (k in 1:(K + 1))
+    {
+      Y[,k] <- rchisq(N, df = 2, ncp = mu[k] - k)
+    }
+  } else if (dist == "t")
+  {
+    Y <- matrix(NA, nrow = N, ncol = K + 1)
+
+    # ensure the sample mean is close to mu
+    df <- 4
+    factor <- sqrt(df / 2) * gamma((df - 1) / 2) / gamma(df / 2)
+    ncp <- mu / factor
+    for (k in 1:(K + 1))
+    {
+      Y[,k] <- rt(N, df = 2, ncp = ncp[k])
+    }
+  } else if (dist == "beta")
+  {
+    Y <- matrix(NA, nrow = N, ncol = K + 1)
+    for (k in 1:(K + 1))
+    {
+      # this is the shape of a beta, but with desired mean
+      Y[,k] <- 2 * mu[k] * rbeta(N, shape1 = 2, shape2 = 2)
+    }
+  } else if (dist == "exponential")
+  {
+
+    Y <- matrix(NA, nrow = N, ncol = K + 1)
+    for (k in 1:(K + 1))
+    {
+      # mean is 1/rate
+      Y[,k] <- rexp(N, rate = 1/mu[k])
+    }
+  }
+
+  # check that the mean is somewhat nearby
+  # apply(Y, 2, mean)
 
   return(Y)
 }

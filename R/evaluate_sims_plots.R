@@ -19,7 +19,7 @@ options(scipen = 999)
 codedir <- here::here()
 simdir <- here::here("out")
 
-outgroupdir <- "07Jul24"
+outgroupdir <- "07Jul30_neytest"
 outdir.list <- list.dirs(here::here("out", outgroupdir))
 # automatically includes itself as directory, so remove that
 outdir.list <- outdir.list[-1]
