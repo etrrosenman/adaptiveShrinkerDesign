@@ -50,7 +50,7 @@ if (local)
   # data generating distribution
   dist <- "exponential"
   # options:
-  # "chi" "normal" "beta" "t" "exponential"
+  # "normal" "chi" "beta" "t" "exponential"
 
   # number of active treatments
   # total treatments = K + 1
@@ -74,6 +74,7 @@ if (local)
   # cloud
   ##############################
 
+  dist <- Sys.getenv("dist")
   K <- as.numeric(Sys.getenv("K"))
   controlregime <- Sys.getenv("controlregime")
   kappa <- as.numeric(Sys.getenv("kappa"))
@@ -88,8 +89,12 @@ if (local)
 }
 
 # the name of the parameters set (for saving out the run)
-params.set <- paste0("regime_", "K-", K, "_V-", controlregime,
-                    "_Kappa-", kappa, "_Tau-", taushape)
+params.set <- paste0("regime_",
+                     "dist-", dist,
+                     "_K-", K,
+                     "_V-", controlregime,
+                     "_Kappa-", kappa,
+                     "_Tau-", taushape)
 
 ##############################
 # risks and estimators
