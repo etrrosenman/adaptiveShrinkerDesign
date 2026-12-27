@@ -1,15 +1,57 @@
-#############
-# RUN JOB LOOP
-#############
-for i in $(seq 1 5); do
 
-# print out indexes
-echo “${i}”
 
-# Run R script, and produce output files
-qsub -V -koed -o /home/z3535929/potoroo/log -e /home/z3535929/potoroo/log /home/z3535929/potoroo/run_sims.pbs
-  sleep 12 # pause to be kind to the scheduler and to get unique run IDs
-done
+#############
+# Full set of combinations
+#############
+
+DistList=("normal" "chi" "beta" "t" "exponential")
+KappaList=("0" "2" "4")
+ControlList=("low" "high")
+TauList=("dense" "sparse")
+KList=("6" "9" "12")
+RiskList=("steinmin" "bock" "dimmery" "neyman" "cr")
+
+
+#############
+# one set of params
+# all risks
+# all dists
+# good for evaluating dists
+#############
+
+DistList=("normal" "chi" "beta" "t" "exponential")
+KappaList=("0")
+ControlList=("high")
+TauList=("dense")
+KList=("6")
+RiskList=("steinmin" "bock" "dimmery" "neyman" "cr")
+
+#############
+# one set of params
+# one risk
+# all dists
+# good for testing distributions work!
+#############
+
+DistList=("normal" "chi" "beta" "t" "exponential")
+KappaList=("0")
+ControlList=("high")
+TauList=("dense")
+KList=("6")
+RiskList=("steinmin")
+
+
+#############
+# one set of everything
+# good for testing
+#############
+
+DistList=("normal")
+KappaList=("2")
+ControlList=("high")
+TauList=("dense")
+KList=("6")
+RiskList=("bock")
 
 
 #############
@@ -61,42 +103,15 @@ done
 
 
 #############
-# Full set of combinations
+# RUN JOB LOOP: repeat same run
 #############
+for i in $(seq 1 5); do
 
+# print out indexes
+echo “${i}”
 
-DistList=("normal" "chi" "beta" "t" "exponential")
-KappaList=("0" "2" "4")
-ControlList=("low" "high")
-TauList=("dense" "sparse")
-KList=("6" "9" "12")
-RiskList=("steinmin" "bock" "dimmery" "neyman" "cr")
-
-
-#############
-# one set of params
-# all risks
-# all dists
-#############
-
-
-DistList=("normal" "chi" "beta" "t" "exponential")
-KappaList=("0")
-ControlList=("low")
-TauList=("dense")
-KList=("9")
-RiskList=("steinmin" "bock" "dimmery" "neyman" "cr")
-
-
-#############
-# one set of everything
-# good for testing
-#############
-
-DistList=("normal")
-KappaList=("2")
-ControlList=("high")
-TauList=("dense")
-KList=("9")
-RiskList=("steinmin")
+# Run R script, and produce output files
+qsub -V -koed -o /home/z3535929/potoroo/log -e /home/z3535929/potoroo/log /home/z3535929/potoroo/run_sims.pbs
+  sleep 12 # pause to be kind to the scheduler and to get unique run IDs
+done
 

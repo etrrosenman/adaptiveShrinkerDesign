@@ -13,13 +13,19 @@ library(tidyverse)
 options(scipen = 999)
 
 ############################
+# change these settings
+############################
+
+outgroupdir <- "12Dec27"
+custom.scale <- FALSE
+
+############################
 # get the file location
 ############################
 
 codedir <- here::here()
 simdir <- here::here("out")
 
-outgroupdir <- "07Jul30_neytest"
 outdir.list <- list.dirs(here::here("out", outgroupdir))
 # automatically includes itself as directory, so remove that
 outdir.list <- outdir.list[-1]
@@ -88,38 +94,44 @@ for (i in 1:length(outdir.list))
 
   # change scale for the most visible graphs to avoid too much white space
   # but also make sure they are all on the same scale
-  if (params$K == 6 & params$controlregime == "high")
+  if (custom.scale)
   {
-    max.y <- 500
-    min.y <- 1
-  } else if (params$K == 6 & params$controlregime == "low")
-  {
-    max.y <- 500
-    min.y <- 0.1
-  } else if (params$K == 9 & params$controlregime == "high")
-  {
-    max.y <- 1500
-    min.y <- 0.1
-  } else if (params$K == 9 & params$controlregime == "low")
-  {
-    max.y <- 500
-    min.y <- 0.1
-  } else if (params$K == 12 & params$controlregime == "high")
-  {
-    max.y <- 1500
-    min.y <- 0.5
-  } else if (params$K == 12 & params$controlregime == "low")
-  {
-    max.y <- 1500
-    min.y <- 0.5
+    if (params$K == 6 & params$controlregime == "high")
+    {
+      max.y <- 500
+      min.y <- 1
+    } else if (params$K == 6 & params$controlregime == "low")
+    {
+      max.y <- 500
+      min.y <- 0.1
+    } else if (params$K == 9 & params$controlregime == "high")
+    {
+      max.y <- 1500
+      min.y <- 0.1
+    } else if (params$K == 9 & params$controlregime == "low")
+    {
+      max.y <- 500
+      min.y <- 0.1
+    } else if (params$K == 12 & params$controlregime == "high")
+    {
+      max.y <- 1500
+      min.y <- 0.5
+    } else if (params$K == 12 & params$controlregime == "low")
+    {
+      max.y <- 1500
+      min.y <- 0.5
+    } else
+    {
+      stop("Please provide custom scale values.")
+    }
   } else
   # for everything else, just make sure all plots in same panel
   # are on the same scale
   {
-    # max.y <- max(plot.data.long$mse, na.rm = TRUE)
-    max.y <- quantile(plot.data.long$mse, 0.98, na.rm = TRUE)
-    # min.y <- min(plot.data.long$mse, na.rm = TRUE)
-    min.y <- quantile(plot.data.long$mse, 0.02, na.rm = TRUE)
+    max.y <- max(plot.data.long$mse, na.rm = TRUE)
+    #max.y <- quantile(plot.data.long$mse, 0.98, na.rm = TRUE)
+    min.y <- min(plot.data.long$mse, na.rm = TRUE)
+    #min.y <- quantile(plot.data.long$mse, 0.02, na.rm = TRUE)
   }
 
   shrinkers <- c("steinmin", "dimmery","bock")
@@ -168,7 +180,7 @@ for (i in 1:length(plot.files))
   plot.name <- plot.name[[1]][length(plot.name[[1]])]
   # destination
   dest <- paste0(here::here("out", outgroupdir, "all_plots"), "/", plot.name)
-  file.copy(from = file, to = dest)
+  file.copy(from = file, to = dest, overwrite = TRUE)
 }
 
 

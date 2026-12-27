@@ -48,9 +48,10 @@ if (local)
 
 
   # data generating distribution
-  dist <- "exponential"
+  dist <- "binary"
   # options:
-  # "normal" "chi" "beta" "t" "exponential"
+  # "normal" "chi" "beta" "t" "exponential" "poisson"
+  #  "binary"
 
   # number of active treatments
   # total treatments = K + 1
@@ -86,6 +87,10 @@ if (local)
 
   # number of units in each arm
   n.k <- 400    # cloud
+
+  # mean of control group
+  mu0 <- 10
+
 }
 
 # the name of the parameters set (for saving out the run)
@@ -104,21 +109,21 @@ params.set <- paste0("regime_",
 # list of options at end of file
 
 ############
-# riskFunctions <- list("stein.min" = calc.stein.min.risk,
-#                       "bock" = calc.bock.risk,
-#                       "dimmery" = calc.dimmery.risk,
-#                       "neyman" = calc.neyman.risk,
-#                       "cr" = "cr")
+riskFunctions <- list("steinmin" = calc.stein.min.risk,
+                      "bock" = calc.bock.risk,
+                      "dimmery" = calc.dimmery.risk,
+                      "neyman" = calc.neyman.risk,
+                      "cr" = "cr")
 # riskFunctions <- list("steinmin" = calc_stein_min_risk,
 #                       "bock" = calc_bock_risk,
 #                       "dimmery" = calc_dimmery_risk,
 #                       "neyman" = calc.neyman.risk,
 #                       "cr" = "cr")
-riskFunctions <- list("steinmin" = calc_stein_min_risk_fast,
-                      "bock" = calc_bock_risk_fast,
-                      "dimmery" = calc_dimmery_risk_fast,
-                      "neyman" = calc.neyman.risk,
-                      "cr" = "cr")
+# riskFunctions <- list("steinmin" = calc_stein_min_risk_fast,
+#                       "bock" = calc_bock_risk_fast,
+#                       "dimmery" = calc_dimmery_risk_fast,
+#                       "neyman" = calc.neyman.risk,
+#                       "cr" = "cr")
 
 riskFunction <- riskFunctions[[riskFunctionName]]
 

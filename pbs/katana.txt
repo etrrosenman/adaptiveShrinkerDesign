@@ -41,3 +41,5 @@ module load r/4.4.0
 # DELETE MULTIPLE JOBS
 #############
 qdel {4088674..4088688}
+
+qdel {10045768..10045946}

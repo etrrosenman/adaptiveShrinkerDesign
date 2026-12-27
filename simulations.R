@@ -76,7 +76,7 @@ set.seed(seed)
 
 # run experiment
 exp.results <- run.experiment(
-  N, mu0, tau, Omega, DGP, b1, n.iters,
+  N, mu0, tau, Omega, dist, b1, n.iters,
   riskFunction = riskFunction,
   print.progress = FALSE
 )
@@ -177,6 +177,7 @@ if (save.run)
     mu0 = mu0,
     tau = tau,
     Omega = Omega,
+    dist = dist,
     kappa = kappa,
     hetero = hetero,
     controlregime = controlregime,

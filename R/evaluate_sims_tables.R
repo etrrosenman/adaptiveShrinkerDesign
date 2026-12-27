@@ -13,13 +13,18 @@ library(RColorBrewer)
 library(gridExtra)
 
 ############################
+# change these settings
+############################
+
+outgroupdir <- "12Dec27"
+
+############################
 # get the file location
 ############################
 
 codedir <- here::here()
 simdir <- here::here("out")
 
-outgroupdir <- "07Jul24"
 outdir.list <- list.dirs(here::here("out", outgroupdir))
 # automatically includes itself as directory, so remove that
 outdir.list <- outdir.list[-1]

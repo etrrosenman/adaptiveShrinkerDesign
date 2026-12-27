@@ -79,22 +79,25 @@ gen.potential.outcomes <- function(N, mu0, tau, Omega, dist)
 {
   # generate true potential outcomes
   K  <- nrow(Omega) - 1
-  mu <- c(mu0, mu0 + tau)
 
   if (dist == "normal")
   {
+    mu <- c(mu0, mu0 + tau)
     Y <- mvrnorm(n = N, mu = mu, Sigma = Omega)
   } else if (dist == "chi")
   {
+    mu <- c(mu0, mu0 + abs(tau))
+    df <- 4
     Y <- matrix(NA, nrow = N, ncol = K + 1)
 
     # mean of non-central chi square is ncp + k
     for (k in 1:(K + 1))
     {
-      Y[,k] <- rchisq(N, df = 2, ncp = mu[k] - k)
+      Y[,k] <- rchisq(N, df = df, ncp = mu[k] - k)
     }
   } else if (dist == "t")
   {
+    mu <- c(mu0, mu0 + abs(tau))
     Y <- matrix(NA, nrow = N, ncol = K + 1)
 
     # ensure the sample mean is close to mu
@@ -103,28 +106,52 @@ gen.potential.outcomes <- function(N, mu0, tau, Omega, dist)
     ncp <- mu / factor
     for (k in 1:(K + 1))
     {
-      Y[,k] <- rt(N, df = 2, ncp = ncp[k])
+      Y[,k] <- rt(N, df = df, ncp = ncp[k])
     }
   } else if (dist == "beta")
   {
+    mu <- c(mu0, mu0 + abs(tau))
+    # normalise the means to ensure < 1
+    mu <- mu / sum(mu)
     Y <- matrix(NA, nrow = N, ncol = K + 1)
     for (k in 1:(K + 1))
     {
-      # this is the shape of a beta, but with desired mean
-      Y[,k] <- 2 * mu[k] * rbeta(N, shape1 = 2, shape2 = 2)
+      Y[,k] <- rbeta(N, shape1 = 2, shape2 = 2 * (1 - mu[k]) / mu[k])
     }
   } else if (dist == "exponential")
   {
-
+    mu <- c(mu0, mu0 + abs(tau))
     Y <- matrix(NA, nrow = N, ncol = K + 1)
     for (k in 1:(K + 1))
     {
       # mean is 1/rate
       Y[,k] <- rexp(N, rate = 1/mu[k])
     }
+  } else if (dist == "binary")
+  {
+    mu <- c(mu0, mu0 + abs(tau))
+    # normalise the means to ensure < 1
+    mu <- mu / sum(mu)
+    Y <- matrix(NA, nrow = N, ncol = K + 1)
+
+    for (k in 1:(K + 1))
+    {
+      Y[,k] <- rbinom(N, size = 1, prob = mu[k])
+    }
+  } else if (dist == "poisson")
+  {
+    mu <- c(mu0, mu0 + abs(tau))
+    Y <- matrix(NA, nrow = N, ncol = K + 1)
+    for (k in 1:(K + 1))
+    {
+      Y[,k] <- rpois(N, lambda = mu[k])
+    }
+  } else
+  {
+    stop(paste("Unknown distribution:", dist))
   }
 
-  # check that the mean is somewhat nearby
+  # check that the mean is somewhat nearby the intended value
   # apply(Y, 2, mean)
 
   return(Y)
