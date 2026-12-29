@@ -48,9 +48,10 @@ if (local)
 
 
   # data generating distribution
-  dist <- "binary"
+  dist <- "poisson"
   # options:
   # "normal" "chi" "beta" "t" "exponential" "poisson"
+  # not currently working
   #  "binary"
 
   # number of active treatments
@@ -109,21 +110,21 @@ params.set <- paste0("regime_",
 # list of options at end of file
 
 ############
-riskFunctions <- list("steinmin" = calc.stein.min.risk,
-                      "bock" = calc.bock.risk,
-                      "dimmery" = calc.dimmery.risk,
-                      "neyman" = calc.neyman.risk,
-                      "cr" = "cr")
+# riskFunctions <- list("steinmin" = calc.stein.min.risk,
+#                       "bock" = calc.bock.risk,
+#                       "dimmery" = calc.dimmery.risk,
+#                       "neyman" = calc.neyman.risk,
+#                       "cr" = "cr")
 # riskFunctions <- list("steinmin" = calc_stein_min_risk,
 #                       "bock" = calc_bock_risk,
 #                       "dimmery" = calc_dimmery_risk,
 #                       "neyman" = calc.neyman.risk,
 #                       "cr" = "cr")
-# riskFunctions <- list("steinmin" = calc_stein_min_risk_fast,
-#                       "bock" = calc_bock_risk_fast,
-#                       "dimmery" = calc_dimmery_risk_fast,
-#                       "neyman" = calc.neyman.risk,
-#                       "cr" = "cr")
+riskFunctions <- list("steinmin" = calc_stein_min_risk_fast,
+                      "bock" = calc_bock_risk_fast,
+                      "dimmery" = calc_dimmery_risk_fast,
+                      "neyman" = calc.neyman.risk,
+                      "cr" = "cr")
 
 riskFunction <- riskFunctions[[riskFunctionName]]
 
@@ -174,18 +175,12 @@ mu <- gen.mu(V = V,
              tau_shape = taushape,
              seed = seed)
 tau <- sapply(mu[2:(K + 1)], function(x){x - mu[1]})
-mu.final <- c(mu0, mu0 + tau)
 
-# special cases for distributions
-if (dist == "chi" | dist == "beta" | dist == "exponential")
+# special case for non-normal distributions
+if (dist %in% c("chi", "beta", "t", "exponential", "poisson"))
 {
-  if (any(mu.final <= 0))
-  {
-    stop(paste("Distribution", dist,
-               "requires positive mean. Please adjust mu0 or tau."))
-  }
+  tau <- abs(tau)
 }
-############
 
 ##############################################################################
 

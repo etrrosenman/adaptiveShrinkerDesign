@@ -79,14 +79,13 @@ gen.potential.outcomes <- function(N, mu0, tau, Omega, dist)
 {
   # generate true potential outcomes
   K  <- nrow(Omega) - 1
+  mu <- c(mu0, mu0 + tau)
 
   if (dist == "normal")
   {
-    mu <- c(mu0, mu0 + tau)
     Y <- mvrnorm(n = N, mu = mu, Sigma = Omega)
   } else if (dist == "chi")
   {
-    mu <- c(mu0, mu0 + abs(tau))
     df <- 4
     Y <- matrix(NA, nrow = N, ncol = K + 1)
 
@@ -97,7 +96,6 @@ gen.potential.outcomes <- function(N, mu0, tau, Omega, dist)
     }
   } else if (dist == "t")
   {
-    mu <- c(mu0, mu0 + abs(tau))
     Y <- matrix(NA, nrow = N, ncol = K + 1)
 
     # ensure the sample mean is close to mu
@@ -110,7 +108,6 @@ gen.potential.outcomes <- function(N, mu0, tau, Omega, dist)
     }
   } else if (dist == "beta")
   {
-    mu <- c(mu0, mu0 + abs(tau))
     # normalise the means to ensure < 1
     mu <- mu / sum(mu)
     Y <- matrix(NA, nrow = N, ncol = K + 1)
@@ -120,7 +117,6 @@ gen.potential.outcomes <- function(N, mu0, tau, Omega, dist)
     }
   } else if (dist == "exponential")
   {
-    mu <- c(mu0, mu0 + abs(tau))
     Y <- matrix(NA, nrow = N, ncol = K + 1)
     for (k in 1:(K + 1))
     {
@@ -129,7 +125,6 @@ gen.potential.outcomes <- function(N, mu0, tau, Omega, dist)
     }
   } else if (dist == "binary")
   {
-    mu <- c(mu0, mu0 + abs(tau))
     # normalise the means to ensure < 1
     mu <- mu / sum(mu)
     Y <- matrix(NA, nrow = N, ncol = K + 1)
@@ -140,7 +135,6 @@ gen.potential.outcomes <- function(N, mu0, tau, Omega, dist)
     }
   } else if (dist == "poisson")
   {
-    mu <- c(mu0, mu0 + abs(tau))
     Y <- matrix(NA, nrow = N, ncol = K + 1)
     for (k in 1:(K + 1))
     {
