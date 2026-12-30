@@ -208,6 +208,13 @@ run.rm <- function(Y, b1,
       if (is.character(riskFunction) && riskFunction == "cr")
       {
         W[i] <- i %% (K + 1)
+      } else if (any(mu.hat == 0))
+      {
+        # for binary outcomes, we can end up with no observed successes!
+        # if this happens, keep doing static assignments until this is fixed
+        W[i] <- i %% (K + 1)
+        print(paste("Warning: risk minimization not started. b1:",
+                    b1, "unit:", i))
       } else
       {
         # estimate the projected risk for each arm
