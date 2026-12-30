@@ -208,9 +208,9 @@ run.rm <- function(Y, b1,
       if (is.character(riskFunction) && riskFunction == "cr")
       {
         W[i] <- i %% (K + 1)
-      } else if (any(mu.hat == 0))
+      } else if (any(V.hat == 0))
       {
-        # for binary outcomes, we can end up with no observed successes!
+        # for binary outcomes, we can end up all 1s or 0s
         # if this happens, keep doing static assignments until this is fixed
         W[i] <- i %% (K + 1)
         print(paste("Warning: risk minimization not started. b1:",

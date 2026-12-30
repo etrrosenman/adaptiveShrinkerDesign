@@ -16,7 +16,7 @@ library(gridExtra)
 # change these settings
 ############################
 
-outgroupdir <- "12Dec27"
+outgroupdir <- "12Dec30"
 
 ############################
 # get the file location
@@ -93,15 +93,10 @@ for (i in 1:length(outdir.list))
   table.data.long <- gen.plot.data.long(table.data.wide)
 
   # extract params
-  kappa <- substr(strsplit(params.file, "Kappa")[[1]][2], 2, 2)
-  controlregime <- ifelse(
-    substr(strsplit(params.file, "V")[[1]][2], 2, 2) == "h",
-    "high", "low"
-  )
-  taushape <- ifelse(
-    substr(strsplit(params.file, "Tau")[[1]][2], 2, 2) == "d",
-    "dense", "sparse"
-  )
+  kappa <- as.character(params$kappa)
+  controlregime <- params$controlregime
+  taushape <- params$taushape
+  dist <- params$dist
 
   sim.summary <- table.data.long %>%
     group_by(risk, estimator) %>%
@@ -110,16 +105,17 @@ for (i in 1:length(outdir.list))
     mutate(kappa = kappa,
            controlregime = controlregime,
            taushape = taushape,
+           dist = dist,
            K = params$K)
 
   all.results <- bind_rows(all.results, sim.summary)
 }
 
 table.results <- all.results %>%
-  relocate(K, controlregime, taushape, kappa) %>%
-  arrange(K, controlregime, kappa, taushape) %>%
-  mutate(unit1000 = round(unit1000, 1),
-         mean1000 = round(mean1000, 1)) %>%
+  relocate(K, controlregime, taushape, kappa, dist) %>%
+  arrange(K, controlregime, kappa, taushape, dist) %>%
+  mutate(unit1000 = round(unit1000, 4),
+         mean1000 = round(mean1000, 4)) %>%
   filter(
     risk == "cr" & estimator == "dm" |
     risk == "neyman" & estimator == "dm" |
@@ -139,11 +135,11 @@ table.results <- all.results %>%
           "dm" ~ "Diff-in-means"))
 
 table.wide <- table.results %>%
-  pivot_wider(id_cols = c(K, controlregime, taushape, kappa),
+  pivot_wider(id_cols = c(K, controlregime, taushape, kappa, dist),
               names_from = c(risk),
               values_from = c(unit1000, mean1000)) %>%
   relocate(`unit1000_Complete randomization`,
-             .after = kappa) %>%
+             .after = dist) %>%
   relocate(`unit1000_Neyman`,
              .after = `unit1000_Complete randomization`) %>%
   relocate(`unit1000_Bock`,
@@ -180,8 +176,14 @@ saveRDS(table.wide,
                "/", "results_table.rds"))
 
 library(knitr)
-kable(table.wide, format = "latex", booktabs = TRUE)
+table.wide.main <- table.wide %>%
+  dplyr::select(!dist)
+kable(table.wide.main, format = "latex", booktabs = TRUE)
 
+# for distribution table
+table.wide.dist <- table.wide %>%
+  dplyr::select(!c(K, controlregime, taushape, kappa))
+kable(table.wide.dist, format = "latex", booktabs = TRUE)
 
 
 # all.results %>%
