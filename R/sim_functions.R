@@ -89,10 +89,10 @@ gen.potential.outcomes <- function(N, mu0, tau, Omega, dist)
     df <- 4
     Y <- matrix(NA, nrow = N, ncol = K + 1)
 
-    # mean of non-central chi square is ncp + k
+    # mean of non-central chi square is ncp + df
     for (k in 1:(K + 1))
     {
-      Y[,k] <- rchisq(N, df = df, ncp = mu[k] - k)
+      Y[,k] <- rchisq(N, df = df, ncp = mu[k] - df)
     }
   } else if (dist == "t")
   {
