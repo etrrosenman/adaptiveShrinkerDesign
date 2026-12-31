@@ -48,11 +48,10 @@ if (local)
 
 
   # data generating distribution
-  dist <- "poisson"
+  dist <- "chi"
   # options:
-  # "normal" "chi" "beta" "t" "exponential" "poisson"
-  # not currently working
-  #  "binary"
+  # "normal" "chi" "beta" "t"
+  # "exponential" "poisson" "binary"
 
   # number of active treatments
   # total treatments = K + 1

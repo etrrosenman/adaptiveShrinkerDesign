@@ -16,8 +16,8 @@ options(scipen = 999)
 # change these settings
 ############################
 
-outgroupdir <- "12Dec29"
-custom.scale <- FALSE
+outgroupdir <- "07Jul24"
+custom.scale <- TRUE
 
 ############################
 # get the file location
@@ -30,6 +30,7 @@ outdir.list <- list.dirs(here::here("out", outgroupdir))
 # automatically includes itself as directory, so remove that
 outdir.list <- outdir.list[-1]
 outdir.list <- outdir.list[!grepl("all_plots", outdir.list)]
+outdir.list <- outdir.list[!grepl("plots_archive", outdir.list)]
 
 ############################
 # load necessary functions

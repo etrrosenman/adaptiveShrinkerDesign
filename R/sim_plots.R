@@ -2,7 +2,10 @@
 # plots
 ##################################################################
 
-plot.colors <- brewer.pal(5, "Dark2")
+plot.colors <- c("sm" = "#2A74B2",
+                 "bk" = "#1B9E77",
+                 "di" = "#E85A20",
+                 "dm" = "black")
 
 # convert names to nice labels
 risk.labels <- tibble(
@@ -10,8 +13,7 @@ risk.labels <- tibble(
            "neyman", "cr"),
   plot.label = c("SURE-min", "Bock", "Dimmery",
                  "Neyman", "Complete\nrandomization"),
-  plot.color = c(plot.colors[3], plot.colors[4], plot.colors[5],
-                 plot.colors[1], plot.colors[2])
+  plot.linetype = c(1, 1, 1, 2, 3)
 )
 estimator.labels <- tibble(
   estimator = c("sm", "bk", "di", "dm"),
@@ -19,7 +21,7 @@ estimator.labels <- tibble(
                  expression(paste(hat(delta)[B], " (Bock)")),
                  expression(paste(hat(delta)[D], " (Dimmery)")),
                  expression(paste(hat(tau), " (Diff means)"))),
-  plot.linetype = c(1, 1, 1, 2)
+  plot.color = c(plot.colors)
 )
 
 ############################
@@ -75,24 +77,24 @@ gen.mse.path.plot <- function(
 
   mse.path.plot <-
     ggplot(plot.data.long, aes(x = unit.id, y = mse,
-                               color = risk,
-                               linetype = estimator))
+                               linetype = risk,
+                               color = estimator))
   ylab <- "Mean Squared Error"
 
   mse.path.plot <- mse.path.plot +
     geom_line() +
     xlab("Unit in trial") + ylab(ylab) +
     theme_bw() +
-    scale_color_manual(
+    scale_linetype_manual(
       name = "Assignment\nmethod",
       labels = risk.plot.labels$plot.label,
-      values = risk.plot.labels$plot.color,
+      values = risk.plot.labels$plot.linetype,
       breaks = risk.plot.labels$risk
     ) +
-    scale_linetype_manual(
+    scale_color_manual(
       name = "Estimator",
       labels = estimator.plot.labels$plot.label,
-      values = estimator.plot.labels$plot.linetype,
+      values = estimator.plot.labels$plot.color,
       breaks = estimator.plot.labels$estimator
     ) +
     guides(color = guide_legend(order = 1),

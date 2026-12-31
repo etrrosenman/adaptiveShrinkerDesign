@@ -235,8 +235,8 @@ plot_allocations <- function(alloc_list, K,
   risk.labels <- tibble(
     risk = c("neyman", "bock", "sure_min", "dimmery"),
     plot.label = c("Neyman", "Bock", "SURE-min",  "Dimmery"),
-    plot.color = c(plot.colors[1], plot.colors[4],
-                   plot.colors[3],plot.colors[5])
+    plot.color = c("#899499", "#1B9E77",
+                   "#2A74B2", "#E85A20")
   )
 
   allocs <- cbind(
